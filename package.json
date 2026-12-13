@@ -10,7 +10,8 @@
   },
   "dependencies": {
     "colyseus.js": "^0.16.22",
-    "three": "^0.170.0"
+    "three": "^0.170.0",
+    "@supabase/supabase-js": "^2.89.0"
   },
   "devDependencies": {
     "vite": "^6.0.5"
