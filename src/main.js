@@ -37,7 +37,15 @@ const canvas=renderer.domElement;
 canvas.addEventListener('pointerdown',e=>{dragging=true;lastX=e.clientX;lastY=e.clientY;canvas.setPointerCapture(e.pointerId);});
 canvas.addEventListener('pointermove',e=>{if(!dragging)return;yaw-=(e.clientX-lastX)*.006;pitch=Math.max(-.15,Math.min(.85,pitch+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY;});
 canvas.addEventListener('pointerup',()=>dragging=false);
-document.querySelectorAll('[data-key]').forEach(btn=>{const code=btn.dataset.key;btn.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(code);});['pointerup','pointerleave','pointercancel'].forEach(ev=>btn.addEventListener(ev,()=>keys.delete(code)));});
+canvas.addEventListener('pointercancel',()=>dragging=false);
+canvas.addEventListener('lostpointercapture',()=>dragging=false);
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+document.querySelectorAll('[data-key]').forEach(btn=>{
+ const code=btn.dataset.key;
+ const release=()=>keys.delete(code);
+ btn.addEventListener('pointerdown',e=>{e.preventDefault();keys.add(code);try{btn.setPointerCapture(e.pointerId);}catch{}});
+ ['pointerup','pointercancel','lostpointercapture'].forEach(ev=>btn.addEventListener(ev,release));
+});
 function resize(){const w=$('game-canvas').clientWidth,h=$('game-canvas').clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
 new ResizeObserver(resize).observe($('game-canvas'));resize();
 function makeRemote(id){const g=avatar.clone(true);g.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});scene.add(g);remotePlayers.set(id,g);return g;}
