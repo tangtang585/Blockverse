@@ -111,3 +111,9 @@
 #game-script-source{flex:1;min-height:100px;width:100%;resize:vertical;padding:12px;border:1px solid #2e3d55;border-radius:8px;background:#080e19;color:#d8e7ff;font:12px/1.55 ui-monospace,monospace;tab-size:2}
 #game-script-output{max-height:72px;overflow:auto;margin:0;padding:9px;border-radius:7px;background:#080e19;color:#8ee8c0;font:10px/1.5 ui-monospace,monospace;white-space:pre-wrap}
 @media(max-width:620px){.game-script-dock{left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom));width:calc(100% - 12px);height:76dvh;padding:9px}.game-script-dock header strong{font-size:11px}.game-script-dock header small{font-size:9px}.game-script-dock button{padding:6px 8px;font-size:9px}.game-script-help{font-size:9px}}
+
+.game-card-actions{display:flex;align-items:center;justify-content:space-between;gap:9px;padding:0 14px 14px}
+.game-card-actions .card-play{flex:1}
+.game-id{font:700 9px ui-monospace,monospace;color:#77839a;background:#f1f3f7;border:1px solid #e1e5ec;border-radius:6px;padding:8px;cursor:pointer;white-space:nowrap}
+.active-game-id{display:inline-block;margin-top:5px;color:#77839a;font:700 10px ui-monospace,monospace}
+.card-play{min-height:40px;cursor:pointer}
