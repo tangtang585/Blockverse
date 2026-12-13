@@ -44,7 +44,17 @@ Configure a compatible MCP client with the endpoint above and HTTP header `Autho
 - `delete_part` — delete a part by ID
 - `list_online_players` — list current public-room player sessions
 
-The editor syncs with the shared server world. The current world store is in server memory, so it resets if the Render service restarts. Persistent world saving, accounts, creator publishing, and production moderation still need a database and further implementation.
+The editor syncs with the shared server world. The current world store is in server memory, so it resets if the Render service restarts. Persistent world saving, creator publishing, and production moderation still need further implementation.
 
 ## Safety and limits
 MCP tools are limited to bounded world editing and reading online player sessions. Part count is capped at 300; positions and sizes are validated server-side. Keep the MCP token private and only connect trusted clients.
+
+
+## Account authentication
+The homepage includes email/password sign-up, login, session restore, and logout using Supabase Auth.
+
+In the Vercel project settings, add these environment variables for the environments you deploy:
+- `VITE_SUPABASE_URL`: your Supabase project URL
+- `VITE_SUPABASE_ANON_KEY`: your Supabase publishable/anon key
+
+Then redeploy. In Supabase Authentication settings, add your BLOCKVERSE Vercel site URL to the allowed redirect URLs. Never put a Supabase service-role key in Vercel client-side variables or browser code. Until both public settings are configured, the account dialog will explain that setup is incomplete.
