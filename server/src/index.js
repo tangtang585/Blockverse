@@ -28,6 +28,7 @@ class WorldRoom extends Room {
 }
 
 const studioWorld = { name:'Untitled World', parts:[], gui:[], updatedAt:new Date().toISOString() };
+const publishedGames = new Map();
 const clamp = (n,min,max) => Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):0));
 function cleanPart(input, existing={}) {
   const source={...existing,...(input||{})};
@@ -127,6 +128,27 @@ async function handleHttp(req,res){
   if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
   const url=new URL(req.url||'/', 'http://localhost');
   if(url.pathname==='/health'&&req.method==='GET')return sendJson(res,200,{ok:true,service:'blockverse-multiplayer',mcp:'/mcp'});
+
+  if(url.pathname==='/api/games'&&req.method==='GET'){
+    return sendJson(res,200,{games:[...publishedGames.values()].map(({world,...game})=>game)});
+  }
+  if(url.pathname.startsWith('/api/games/')&&req.method==='GET'){
+    const game=publishedGames.get(url.pathname.split('/').pop());
+    return game?sendJson(res,200,game):sendJson(res,404,{error:'Game not found'});
+  }
+  if(url.pathname==='/api/studio/publish'&&req.method==='POST'){
+    if(!authorized(req))return sendJson(res,mcpToken?401:503,{error:mcpToken?'Unauthorized':'MCP_API_TOKEN is not configured on Render.'});
+    try{
+      const body=await readBody(req);
+      const name=typeof body.name==='string'?body.name.trim().slice(0,60):'';
+      if(!name)return sendJson(res,400,{error:'A game name is required.'});
+      const clean=cleanWorld(body.world||{});
+      const id='BV-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase();
+      const game={id,name,description:typeof body.description==='string'?body.description.slice(0,180):'',createdAt:new Date().toISOString(),world:JSON.parse(JSON.stringify(clean))};
+      publishedGames.set(id,game);
+      return sendJson(res,201,{game:{id,name,description:game.description,createdAt:game.createdAt}});
+    }catch(e){return sendJson(res,400,{error:e.message});}
+  }
   if(url.pathname==='/api/studio/world'){
     if(!authorized(req))return sendJson(res,mcpToken?401:503,{error:mcpToken?'Unauthorized':'MCP_API_TOKEN is not configured on Render.'});
     if(req.method==='GET')return sendJson(res,200,studioWorld);
