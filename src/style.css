@@ -94,3 +94,20 @@
   .mobile-dpad button { width: 44px; height: 44px; }
   .mobile-controls .jump-control { width: 60px; height: 60px; }
 }
+
+
+/* In-game JavaScript panel shared by all experiences */
+.game-script-dock{position:fixed;z-index:80;left:12px;right:12px;bottom:12px;margin:auto;width:min(900px,calc(100% - 24px));height:min(430px,68dvh);display:flex;flex-direction:column;gap:9px;padding:13px;background:#101827;border:1px solid #34445e;border-radius:13px;box-shadow:0 18px 70px #0009;color:#edf3ff}
+.game-script-dock[hidden]{display:none}
+.game-script-dock header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.game-script-dock header>div:first-child{display:grid;gap:3px}
+.game-script-dock header strong{font-size:13px}
+.game-script-dock header small{font-size:10px;color:#9eacc2}
+.game-script-dock header>div:last-child{display:flex;gap:5px}
+.game-script-dock button{min-height:36px;padding:7px 10px;border:1px solid #35445d;border-radius:7px;background:#1d2b42;color:#edf3ff;font-size:10px;font-weight:700}
+#run-game-script{background:#70e8dc;color:#0a1920;border-color:#70e8dc}
+.game-script-help{margin:0;color:#aebbd0;font-size:10px;line-height:1.6}
+.game-script-help code{color:#80eadb}
+#game-script-source{flex:1;min-height:100px;width:100%;resize:vertical;padding:12px;border:1px solid #2e3d55;border-radius:8px;background:#080e19;color:#d8e7ff;font:12px/1.55 ui-monospace,monospace;tab-size:2}
+#game-script-output{max-height:72px;overflow:auto;margin:0;padding:9px;border-radius:7px;background:#080e19;color:#8ee8c0;font:10px/1.5 ui-monospace,monospace;white-space:pre-wrap}
+@media(max-width:620px){.game-script-dock{left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom));width:calc(100% - 12px);height:76dvh;padding:9px}.game-script-dock header strong{font-size:11px}.game-script-dock header small{font-size:9px}.game-script-dock button{padding:6px 8px;font-size:9px}.game-script-help{font-size:9px}}
