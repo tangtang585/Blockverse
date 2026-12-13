@@ -165,6 +165,51 @@ $('run-game-script').onclick=()=>{
 };
 
 document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>selectExperience(b.dataset.play));
+
+/* Public games published from BLOCKVERSE Studio */
+const publishedWorldGroup=new THREE.Group();scene.add(publishedWorldGroup);
+const publicApiBase=(import.meta.env.VITE_MULTIPLAYER_URL||'wss://blockverse-multiplayer-t2xz.onrender.com').replace('wss://','https://').replace('ws://','http://');
+async function refreshPublishedGames(){
+ try{
+  const response=await fetch(publicApiBase+'/api/games');if(!response.ok)return;
+  const data=await response.json();
+  for(const game of data.games||[]){
+   if(document.querySelector('[data-game-id="'+game.id+'"]'))continue;
+   const card=document.createElement('article');card.className='game-card';card.dataset.game=game.name;card.dataset.gameId=game.id;
+   const thumb=document.createElement('div');thumb.className='game-thumb thumb-world';
+   const tag=document.createElement('span');tag.className='thumb-label';tag.textContent='PLAYER MADE';thumb.appendChild(tag);
+   const info=document.createElement('div');info.className='game-info';
+   const details=document.createElement('div');const title=document.createElement('h3');title.textContent=game.name;const desc=document.createElement('p');desc.textContent=game.description||'A world made in BLOCKVERSE Studio';details.append(title,desc);
+   const status=document.createElement('span');status.className='players';status.textContent='PUBLIC';info.append(details,status);
+   const actions=document.createElement('div');actions.className='game-card-actions';
+   const id=document.createElement('span');id.className='game-id';id.textContent='ID: '+game.id;
+   const play=document.createElement('button');play.className='card-play';play.textContent='▶ Play';play.onclick=()=>playPublishedGame(game.id);
+   id.onclick=async()=>{try{await navigator.clipboard.writeText(game.id);toast('Copied game ID: '+game.id);}catch{toast('Game ID: '+game.id);}};
+   actions.append(id,play);card.append(thumb,info,actions);document.querySelector('.game-grid').appendChild(card);
+  }
+ }catch(error){console.warn('Published games unavailable:',error);}
+}
+async function playPublishedGame(id){
+ try{
+  const response=await fetch(publicApiBase+'/api/games/'+encodeURIComponent(id));
+  if(!response.ok)throw new Error('This public game is unavailable.');
+  const game=await response.json();publishedWorldGroup.clear();
+  for(const p of game.world?.parts||[]){
+   const geometry=new THREE.BoxGeometry(1,1,1);
+   const mesh=new THREE.Mesh(geometry,mat(/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#7d83ee'));
+   mesh.position.set(p.position?.x||0,p.position?.y||0,p.position?.z||0);
+   mesh.scale.set(p.size?.x||2,p.size?.y||2,p.size?.z||2);mesh.castShadow=true;mesh.receiveShadow=true;publishedWorldGroup.add(mesh);
+  }
+  currentExperience=game.name;$('play').dataset.gameId=game.id;
+  $('play').querySelector('h2').textContent='Play '+game.name;
+  $('play').querySelector('.stage-chip').textContent=game.name.toUpperCase()+' / PUBLIC GAME';
+  $('game-script-title').textContent=game.name+' Scripts';
+  $('game-script-source').value='console.log("Welcome to '+String(game.name).replaceAll('"','')+'!");';
+  $('game-script-output').textContent='Ready · '+game.name;$('play').scrollIntoView({behavior:'smooth'});
+ }catch(error){toast(error.message||'Could not load this game');}
+}
+refreshPublishedGames();
+
 document.querySelectorAll('.game-card').forEach(card=>{
  const id=card.dataset.gameId;
  card.querySelector('.game-id')?.addEventListener('click',async()=>{
