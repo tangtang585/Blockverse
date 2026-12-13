@@ -118,6 +118,11 @@ async function readBody(req){
   return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
 }
 async function handleHttp(req,res){
+  res.setHeader('Access-Control-Allow-Origin','*');
+  res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS, DELETE');
+  res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-Id');
+  res.setHeader('Access-Control-Expose-Headers','MCP-Session-Id, MCP-Protocol-Version');
+  if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
   const url=new URL(req.url||'/', 'http://localhost');
   if(url.pathname==='/health'&&req.method==='GET')return sendJson(res,200,{ok:true,service:'blockverse-multiplayer',mcp:'/mcp'});
   if(url.pathname==='/api/studio/world'){
