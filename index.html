@@ -1,46 +1,48 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#090d18" />
-  <meta name="description" content="BLOCKVERSE — discover, play and create worlds." />
-  <title>BLOCKVERSE — Play beyond limits</title>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#f7f7f8"><meta name="description" content="BLOCKVERSE — discover, play and create 3D worlds.">
+  <title>BLOCKVERSE — Discover</title>
 </head>
 <body>
-  <div id="app">
-    <header class="topbar">
-      <a class="brand" href="#"><span class="brand-mark">B</span><span>BLOCK<span class="brand-accent">VERSE</span></span></a>
-      <nav class="main-nav"><a class="active" href="#discover">Discover</a><a href="#play">Play</a><a href="/studio.html">Studio</a><a href="#create">Create</a></nav>
-      <div class="top-actions"><span class="online-pill"><i></i> <b id="online-count">1</b> online</span><button class="avatar-button" id="profile-button">Guest <span>⌄</span></button></div>
-    </header>
-    <main>
-      <section class="hero" id="discover">
-        <div class="hero-copy">
-          <div class="eyebrow"><span class="spark">✦</span> YOUR NEXT WORLD IS HERE</div>
-          <h1>Play beyond<br/><span>limits.</span></h1>
-          <p>Discover amazing experiences, meet players, and build worlds of your own. All in your browser.</p>
-          <div class="hero-actions"><button class="primary-button" id="jump-in">▶ &nbsp; Jump in</button><a class="text-button" href="#games">Explore games <span>→</span></a></div>
-          <div class="hero-stats"><div><strong>3D</strong><small>Browser worlds</small></div><div><strong>LIVE</strong><small>Multiplayer-ready</small></div><div><strong>∞</strong><small>Ways to play</small></div></div>
+<div id="app">
+  <header class="topbar">
+    <a class="brand" href="#" aria-label="BLOCKVERSE home"><span class="brand-mark">B</span><span>BLOCKVERSE</span></a>
+    <button class="mobile-menu" id="mobile-menu" aria-label="Toggle menu">☰</button>
+    <label class="search-box"><span>⌕</span><input id="game-search" type="search" placeholder="Search experiences" autocomplete="off"><kbd>/</kbd></label>
+    <div class="top-actions"><a class="create-link" href="/studio.html">＋ Create</a><span class="online-pill"><i></i><b id="online-count">1</b></span><button class="avatar-button" id="profile-button"><span class="guest-avatar">G</span><span>Guest</span>⌄</button></div>
+  </header>
+  <div class="app-shell">
+    <aside class="sidebar" id="sidebar">
+      <div class="side-group"><small>DISCOVER</small><a class="side-link active" href="#discover"><span>⌂</span> Home</a><a class="side-link" href="#games"><span>◈</span> Discover</a><a class="side-link" href="#play"><span>▣</span> Continue playing</a></div>
+      <div class="side-group"><small>YOUR SPACE</small><a class="side-link" href="#create"><span>✦</span> Studio</a><a class="side-link" href="#games"><span>☆</span> Favorites</a><a class="side-link" href="#games"><span>◷</span> Recently played</a></div>
+      <div class="sidebar-bottom"><div class="sidebar-promo"><b>Make something awesome.</b><p>Build your own 3D world.</p><a href="/studio.html">Open Studio →</a></div><div class="sidebar-foot">BLOCKVERSE © 2026<br><a href="#safety" id="safety-link">Safety & Community</a></div></div>
+    </aside>
+    <main class="main-content">
+      <section class="welcome-row" id="discover"><div><p class="eyebrow">WELCOME TO BLOCKVERSE</p><h1>Discover</h1><p class="welcome-sub">Endless experiences. One place to play.</p></div><div class="welcome-user"><span class="guest-avatar large">G</span><div><b>Welcome, Guest!</b><small>Ready for your next adventure?</small></div></div></section>
+      <section class="hero-banner">
+        <div class="hero-copy"><span class="banner-tag">✦ FEATURED EXPERIENCE</span><h2>Your next<br>adventure starts here.</h2><p>Explore a growing universe of player-made worlds, meet new friends, and create something of your own.</p><button class="primary-button" id="jump-in">▶ &nbsp; Play Blockworld</button></div>
+        <div class="hero-art"><div class="hero-sun"></div><div class="hero-cloud cloud-one"></div><div class="hero-cloud cloud-two"></div><div class="island island-back"></div><div class="island island-front"></div><div class="hero-tree tree-one">🌳</div><div class="hero-tree tree-two">🌲</div><div class="hero-cube">▧</div><div class="hero-character"><div class="char-head"><i></i><i></i></div><div class="char-body"></div><div class="char-leg left"></div><div class="char-leg right"></div></div></div>
+      </section>
+      <section class="section-block" id="games"><div class="section-heading"><div><h2>Popular experiences</h2><p>Places players are checking out right now.</p></div><button class="filter-button" id="refresh-games">↻ Refresh</button></div>
+        <div class="game-grid">
+          <article class="game-card featured" data-game="Blockworld"><div class="game-thumb thumb-world"><span class="thumb-label">FEATURED</span><span class="thumb-emoji">🏝️</span><div class="thumb-scene"><i></i><b></b><em></em></div></div><div class="game-info"><div><h3>Blockworld</h3><p>Build, explore, and hang out</p></div><span class="players">● 1.2k</span></div><button class="card-play" data-play="Blockworld">▶ Play</button></article>
+          <article class="game-card" data-game="Sky Racers"><div class="game-thumb thumb-race"><span class="thumb-label">RACING</span><span class="thumb-emoji">🏎️</span><div class="race-cloud">☁️　☁️</div></div><div class="game-info"><div><h3>Sky Racers</h3><p>Race above the clouds</p></div><span class="players">● 842</span></div><button class="card-play" data-play="Sky Racers">▶ Play</button></article>
+          <article class="game-card" data-game="Neon Arena"><div class="game-thumb thumb-neon"><span class="thumb-label">ACTION</span><span class="thumb-emoji">⚡</span><div class="arena-shape"></div></div><div class="game-info"><div><h3>Neon Arena</h3><p>Fast-paced team challenges</p></div><span class="players">● 596</span></div><button class="card-play" data-play="Neon Arena">▶ Play</button></article>
         </div>
-        <div class="hero-art"><div class="art-glow"></div><div class="art-orbit orbit-one"></div><div class="art-orbit orbit-two"></div><div class="floating-cube cube-a"></div><div class="floating-cube cube-b"></div><div class="floating-cube cube-c"></div><div class="hero-avatar"><div class="avatar-head"><i></i><i></i><b></b></div><div class="avatar-body"></div><div class="avatar-arm left"></div><div class="avatar-arm right"></div><div class="avatar-leg left"></div><div class="avatar-leg right"></div></div><div class="art-tag">✦ CREATE YOUR REALITY</div></div>
+        <div class="empty-search" id="empty-search" hidden>No experiences match that search yet.</div>
       </section>
-      <section class="section-heading" id="games"><div><div class="eyebrow">PICK YOUR ADVENTURE</div><h2>Discover experiences</h2></div><button class="filter-button" id="refresh-games">↻ &nbsp; Refresh</button></section>
-      <div class="game-grid">
-        <article class="game-card featured" data-game="Blockworld"><div class="game-thumb thumb-world"><span class="thumb-label">✦ FEATURED</span><div class="mini-island"><i></i><b></b><em></em></div><span class="thumb-emoji">🌤️</span></div><div class="game-info"><div><h3>Blockworld</h3><p>Build, explore, and hang out</p></div><span class="players">● 1.2k</span></div><button class="card-play" data-play="Blockworld">Play now <span>→</span></button></article>
-        <article class="game-card" data-game="Sky Racers"><div class="game-thumb thumb-race"><span class="thumb-emoji">🏎️</span><div class="track"></div><span class="thumb-label">RACING</span></div><div class="game-info"><div><h3>Sky Racers</h3><p>Race above the clouds</p></div><span class="players">● 842</span></div><button class="card-play" data-play="Sky Racers">Play now <span>→</span></button></article>
-        <article class="game-card" data-game="Neon Arena"><div class="game-thumb thumb-neon"><span class="thumb-emoji">⚡</span><div class="neon-ring"></div><span class="thumb-label">ACTION</span></div><div class="game-info"><div><h3>Neon Arena</h3><p>Fast-paced team challenges</p></div><span class="players">● 596</span></div><button class="card-play" data-play="Neon Arena">Play now <span>→</span></button></article>
-      </div>
-      <section class="play-section" id="play">
-        <div class="section-heading"><div><div class="eyebrow">LIVE PLAYGROUND</div><h2>Enter Blockworld</h2></div><span class="server-badge" id="server-status"><i></i> Starting local world…</span></div>
+      <section class="section-block play-section" id="play"><div class="section-heading"><div><h2>Play Blockworld</h2><p>Jump into the live browser playground.</p></div><span class="server-badge" id="server-status"><i></i> Starting local world…</span></div>
         <div class="game-stage"><div id="game-canvas"></div><div class="stage-top"><span class="stage-chip">BLOCKWORLD / PUBLIC LOBBY</span><span class="stage-chip" id="connection-label">LOCAL DEMO</span></div><div class="stage-bottom"><div class="controls-hint"><b>W A S D</b> Move <b>SPACE</b> Jump <b>DRAG</b> Look</div><div class="stage-buttons"><button id="reset-player">↺ Reset</button><button id="fullscreen">⛶ Fullscreen</button></div></div><div class="mobile-controls"><button data-key="KeyW">▲</button><div><button data-key="KeyA">◀</button><button data-key="KeyS">▼</button><button data-key="KeyD">▶</button></div><button data-key="Space" class="jump-control">JUMP</button></div></div>
-        <div class="play-note"><span>●</span> You can explore this demo now. Real online rooms activate when the multiplayer server URL is configured.</div>
+        <p class="play-note"><span>●</span> Explore the demo now. Online rooms connect when the multiplayer server is available.</p>
       </section>
-      <section class="creator-section" id="create"><div class="creator-icon">▦</div><div><div class="eyebrow">GOT AN IDEA?</div><h2>Your world. Your rules.</h2><p>Build 3D worlds in your browser, then connect an AI agent through the BLOCKVERSE MCP server.</p></div><button class="outline-button" id="studio-button">Open Studio <span>↗</span></button></section>
+      <section class="creator-section" id="create"><div class="creator-icon">▦</div><div><p class="eyebrow">CREATOR HUB</p><h2>Imagine it. Build it. Play it.</h2><p>Make your own 3D worlds in BLOCKVERSE Studio, right in your browser.</p></div><a class="outline-button" href="/studio.html">Open Studio ↗</a></section>
+      <footer><a class="brand footer-brand" href="#"><span class="brand-mark">B</span><span>BLOCKVERSE</span></a><span>Made for players & creators. ✦</span><span class="footer-links"><a href="#discover">Discover</a><a href="/studio.html">Studio</a><a href="#safety" id="footer-safety">Safety</a></span></footer>
     </main>
-    <footer><a class="brand" href="#"><span class="brand-mark">B</span><span>BLOCK<span class="brand-accent">VERSE</span></span></a><span>Made for players & creators. <b>✦</b></span><span class="footer-links"><a href="#discover">Discover</a><a href="#create">Create</a><a href="#" id="safety-link">Safety</a></span></footer>
-    <div class="toast" id="toast" role="status"></div>
   </div>
-  <script type="module" src="/src/main.js"></script>
+  <div class="toast" id="toast" role="status"></div>
+</div>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>
