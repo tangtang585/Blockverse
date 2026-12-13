@@ -75,6 +75,6 @@ document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{toast(b.datas
 $('reset-player').onclick=()=>{avatar.position.set(0,0,0);yaw=0;pitch=.22;toast('Avatar reset!');};
 $('fullscreen').onclick=()=>{const el=$('.game-stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
 $('refresh-games').onclick=()=>toast('You are viewing the latest featured experiences.');
-$('studio-button').onclick=()=>toast('Blockverse Studio is on the roadmap!');
+$('studio-button').onclick=()=>{location.href='/studio.html';};
 $('profile-button').onclick=()=>toast('Guest profile — account sign-in is coming in a future update.');
 $('safety-link').onclick=(e)=>{e.preventDefault();toast('Community safety tools will be available as accounts and multiplayer launch.');};
