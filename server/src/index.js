@@ -1,7 +1,11 @@
 import { Server, Room } from 'colyseus';
 import { WebSocketTransport } from '@colyseus/ws-transport';
 import { Schema, MapSchema, type } from '@colyseus/schema';
+import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import { z } from 'zod';
 import http from 'node:http';
+import { randomUUID, timingSafeEqual } from 'node:crypto';
 
 class Player extends Schema {
   constructor(){super();this.x=0;this.z=0;this.nickname='Guest';}
@@ -15,14 +19,141 @@ class WorldState extends Schema {
 }
 type({map:Player})(WorldState.prototype,'players');
 
+const onlinePlayers = new Map();
 class WorldRoom extends Room {
   maxClients=24;
   onCreate(){this.setState(new WorldState());this.onMessage('move',(client,data)=>{const p=this.state.players.get(client.sessionId);if(!p||!data)return;p.x=Math.max(-22,Math.min(22,Number(data.x)||0));p.z=Math.max(-22,Math.min(22,Number(data.z)||0));});this.onMessage('nickname',(client,data)=>{const p=this.state.players.get(client.sessionId);if(p&&typeof data?.nickname==='string')p.nickname=data.nickname.slice(0,20);});}
-  onJoin(client,options){const p=new Player();p.nickname=typeof options?.nickname==='string'?options.nickname.slice(0,20):'Guest';this.state.players.set(client.sessionId,p);}
-  onLeave(client){this.state.players.delete(client.sessionId);}
+  onJoin(client,options){const p=new Player();p.nickname=typeof options?.nickname==='string'?options.nickname.slice(0,20):'Guest';this.state.players.set(client.sessionId,p);onlinePlayers.set(client.sessionId,{id:client.sessionId,nickname:p.nickname});}
+  onLeave(client){this.state.players.delete(client.sessionId);onlinePlayers.delete(client.sessionId);}
 }
+
+const studioWorld = { name:'Untitled World', parts:[], updatedAt:new Date().toISOString() };
+const clamp = (n,min,max) => Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):0));
+function cleanPart(input, existing={}) {
+  const source={...existing,...(input||{})};
+  const position=source.position||{};
+  const size=source.size||{};
+  const color=typeof source.color==='string'&&/^#[0-9a-fA-F]{6}$/.test(source.color)?source.color:'#7c83ff';
+  return {
+    id:typeof source.id==='string'&&source.id.length<80?source.id:randomUUID(),
+    name:typeof source.name==='string'?source.name.slice(0,40):'Part',
+    position:{x:clamp(position.x,-100,100),y:clamp(position.y,-10,100),z:clamp(position.z,-100,100)},
+    size:{x:clamp(size.x??2,.2,20),y:clamp(size.y??2,.2,20),z:clamp(size.z??2,.2,20)},
+    color
+  };
+}
+function cleanWorld(input) {
+  const parts=Array.isArray(input?.parts)?input.parts.slice(0,300).map(p=>cleanPart(p)):studioWorld.parts;
+  studioWorld.name=typeof input?.name==='string'?input.name.slice(0,60):studioWorld.name;
+  studioWorld.parts=parts;
+  studioWorld.updatedAt=new Date().toISOString();
+  return studioWorld;
+}
+function toolText(value){return {content:[{type:'text',text:JSON.stringify(value)}]};}
+function makeMcpServer(){
+  const mcp=new McpServer({name:'blockverse-studio',version:'0.2.0'},{capabilities:{tools:{}}});
+  mcp.registerTool('get_studio_world',{
+    description:'Read the current BLOCKVERSE Studio world and all its parts.',
+    inputSchema:{}
+  },async()=>toolText(studioWorld));
+  mcp.registerTool('create_part',{
+    description:'Create a bounded 3D block in the shared BLOCKVERSE Studio world.',
+    inputSchema:{
+      name:z.string().max(40).optional(),
+      x:z.number().min(-100).max(100).optional(),y:z.number().min(-10).max(100).optional(),z:z.number().min(-100).max(100).optional(),
+      width:z.number().min(.2).max(20).optional(),height:z.number().min(.2).max(20).optional(),depth:z.number().min(.2).max(20).optional(),
+      color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
+    }
+  },async(args)=>{
+    if(studioWorld.parts.length>=300)return toolText({error:'World part limit reached (300).'});
+    const part=cleanPart({name:args.name,position:{x:args.x??0,y:args.y??1,z:args.z??0},size:{x:args.width??2,y:args.height??2,z:args.depth??2},color:args.color});
+    studioWorld.parts.push(part);studioWorld.updatedAt=new Date().toISOString();return toolText({created:part});
+  });
+  mcp.registerTool('update_part',{
+    description:'Update the name, position, size, or color of an existing BLOCKVERSE Studio part.',
+    inputSchema:{
+      id:z.string().min(1).max(80),name:z.string().max(40).optional(),
+      x:z.number().min(-100).max(100).optional(),y:z.number().min(-10).max(100).optional(),z:z.number().min(-100).max(100).optional(),
+      width:z.number().min(.2).max(20).optional(),height:z.number().min(.2).max(20).optional(),depth:z.number().min(.2).max(20).optional(),
+      color:z.string().regex(/^#[0-9a-fA-F]{6}$/).optional()
+    }
+  },async(args)=>{
+    const i=studioWorld.parts.findIndex(p=>p.id===args.id);if(i<0)return toolText({error:'Part not found.'});
+    const p=studioWorld.parts[i];
+    studioWorld.parts[i]=cleanPart({
+      ...p,name:args.name??p.name,
+      position:{x:args.x??p.position.x,y:args.y??p.position.y,z:args.z??p.position.z},
+      size:{x:args.width??p.size.x,y:args.height??p.size.y,z:args.depth??p.size.z},
+      color:args.color??p.color
+    },p);
+    studioWorld.updatedAt=new Date().toISOString();return toolText({updated:studioWorld.parts[i]});
+  });
+  mcp.registerTool('delete_part',{
+    description:'Delete one part from the BLOCKVERSE Studio world by its ID.',
+    inputSchema:{id:z.string().min(1).max(80)}
+  },async({id})=>{
+    const before=studioWorld.parts.length;studioWorld.parts=studioWorld.parts.filter(p=>p.id!==id);
+    studioWorld.updatedAt=new Date().toISOString();return toolText({deleted:before!==studioWorld.parts.length,id});
+  });
+  mcp.registerTool('list_online_players',{
+    description:'List player nicknames and session IDs currently connected to the public world.',
+    inputSchema:{}
+  },async()=>toolText({count:onlinePlayers.size,players:[...onlinePlayers.values()]}));
+  return mcp;
+}
+
+const sessions=new Map();
+const mcpToken=process.env.MCP_API_TOKEN||'';
+function authorized(req){
+  const header=req.headers.authorization||'';
+  const supplied=header.startsWith('Bearer ')?header.slice(7):'';
+  if(!mcpToken||!supplied)return false;
+  const a=Buffer.from(supplied),b=Buffer.from(mcpToken);
+  return a.length===b.length&&timingSafeEqual(a,b);
+}
+function sendJson(res,status,data){res.writeHead(status,{'content-type':'application/json; charset=utf-8','cache-control':'no-store'});res.end(JSON.stringify(data));}
+async function readBody(req){
+  const chunks=[];let size=0;
+  for await(const chunk of req){size+=chunk.length;if(size>1024*1024)throw new Error('Request too large');chunks.push(chunk);}
+  return JSON.parse(Buffer.concat(chunks).toString('utf8')||'{}');
+}
+async function handleHttp(req,res){
+  const url=new URL(req.url||'/', 'http://localhost');
+  if(url.pathname==='/health'&&req.method==='GET')return sendJson(res,200,{ok:true,service:'blockverse-multiplayer',mcp:'/mcp'});
+  if(url.pathname==='/api/studio/world'){
+    if(!authorized(req))return sendJson(res,mcpToken?401:503,{error:mcpToken?'Unauthorized':'MCP_API_TOKEN is not configured on Render.'});
+    if(req.method==='GET')return sendJson(res,200,studioWorld);
+    if(req.method==='POST'){try{return sendJson(res,200,cleanWorld(await readBody(req)));}catch(e){return sendJson(res,400,{error:e.message});}}
+    return sendJson(res,405,{error:'Method not allowed'});
+  }
+  if(url.pathname==='/mcp'){
+    if(!authorized(req))return sendJson(res,mcpToken?401:503,{error:mcpToken?'Unauthorized':'MCP_API_TOKEN is not configured on Render.'});
+    const sessionId=req.headers['mcp-session-id'];
+    let entry=sessionId?sessions.get(sessionId):null;
+    if(sessionId&&!entry)return sendJson(res,404,{error:'Unknown MCP session'});
+    if(req.method==='DELETE'){
+      if(!entry)return sendJson(res,400,{error:'Missing MCP session'});
+      await entry.transport.close();sessions.delete(sessionId);return res.writeHead(200).end();
+    }
+    if(!entry){
+      if(req.method!=='POST')return sendJson(res,400,{error:'Initialize with POST first'});
+      const mcp=makeMcpServer();
+      const transport=new StreamableHTTPServerTransport({
+        sessionIdGenerator:()=>randomUUID(),
+        onsessioninitialized:(id)=>sessions.set(id,{mcp,transport})
+      });
+      entry={mcp,transport};
+      transport.onclose=()=>{for(const [id,s] of sessions)if(s.transport===transport)sessions.delete(id);};
+      await mcp.connect(transport);
+    }
+    return entry.transport.handleRequest(req,res);
+  }
+  return sendJson(res,404,{error:'Not found'});
+}
+
 const port=Number(process.env.PORT||2567);
-const server=new Server({transport:new WebSocketTransport({server:http.createServer()})});
+const httpServer=http.createServer((req,res)=>{handleHttp(req,res).catch(err=>{console.error(err);if(!res.headersSent)sendJson(res,500,{error:'Internal server error'});else res.end();});});
+const server=new Server({transport:new WebSocketTransport({server:httpServer})});
 server.define('world',WorldRoom);
 server.listen(port);
-console.log('BLOCKVERSE multiplayer server listening on',port);
+console.log('BLOCKVERSE multiplayer + MCP server listening on',port);
