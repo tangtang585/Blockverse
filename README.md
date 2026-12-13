@@ -1,26 +1,50 @@
 # BLOCKVERSE
 
-A browser-first 3D gaming platform starter. This repository contains a Vite + Three.js web client and a Colyseus multiplayer room server.
+A browser-first 3D gaming platform starter. The web client is built with Vite + Three.js. The multiplayer and MCP server runs from the `server/` folder.
 
-## Included in this first build
-- Responsive game-discovery homepage
-- Playable 3D block-world demo with keyboard and touch controls
-- Avatar color selection and player movement
-- Colyseus multiplayer room server and browser client integration
-- Local demo fallback when the multiplayer server is not deployed
-- Community safety/reporting entry points
+## Included
+- Responsive game-discovery homepage and playable 3D Blockworld demo
+- Keyboard and touch movement
+- Colyseus multiplayer room server
+- Browser-based 3D BLOCKVERSE Studio at `/studio.html`
+- MCP server tools for inspecting and editing the shared Studio world
+- Local demo fallback when multiplayer is unavailable
 
 ## Run locally
 Web client: `npm install` then `npm run dev`.
 
-Multiplayer server: `cd server && npm install && npm start`.
+Multiplayer + MCP server: `cd server && npm install && npm start`.
 
-Set `VITE_MULTIPLAYER_URL` to your deployed Colyseus server WebSocket URL (for example `wss://your-server.example.com`). The server listens on `PORT` (default 2567).
+Set `VITE_MULTIPLAYER_URL` in Vercel to the secure WebSocket URL for the multiplayer server, such as `wss://your-server.example.com`.
 
-## Deployment
-- Deploy the root folder to Vercel using the Vite preset.
-- Deploy the `server/` folder as a persistent Node.js service with WebSocket support; set its root directory to `server` and start command to `npm start`.
-- Set `VITE_MULTIPLAYER_URL` in Vercel to the server's secure `wss://` URL, then redeploy.
+## Vercel deployment
+1. Import `tangtang585/Blockverse` into Vercel.
+2. Set the project root to the repository root.
+3. Use the Vite framework preset, build command `npm run build`, and output directory `dist`.
+4. Deploy. Vercel serves the homepage and browser Studio at `/studio.html`.
 
-This is the first playable foundation, not full Roblox feature parity. Persistent accounts, inventories, creator publishing, moderation operations, and a production economy need additional trusted backend services and implementation.
-\n\n## BLOCKVERSE Studio + MCP\n\n- Open `/studio.html` on the deployed website for the browser-based 3D editor.\n- The Render service exposes the remote MCP endpoint at `https://blockverse-multiplayer-t2xz.onrender.com/mcp`.\n- In Render, add an environment variable named `MCP_API_TOKEN` with a long, unique secret value. Do not commit the token to GitHub or share it publicly.\n- Paste that same token into Studio's MCP Connection panel. It is stored only in the current browser tab.\n- Configure your MCP client with the endpoint above and an HTTP `Authorization: Bearer <MCP_API_TOKEN>` header.\n- Available tools: `get_studio_world`, `create_part`, `update_part`, `delete_part`, and `list_online_players`. The world is currently held in server memory and resets if the Render service restarts.\n
+The existing `vercel.json` configures the Vite build. The Colyseus WebSocket + MCP service remains a persistent Node service in `server/` (currently configured for Render), because it maintains live multiplayer rooms and MCP sessions. Vercel hosts the browser app; it does not replace that always-on room service.
+
+## MCP setup
+The MCP endpoint is:
+
+`https://blockverse-multiplayer-t2xz.onrender.com/mcp`
+
+Configure the Render service with an environment variable:
+- `MCP_API_TOKEN`: a long, random, private token. Generate it privately and add it in the Render dashboard. Do not commit it to this repository.
+
+Open BLOCKVERSE Studio, enter the same token in the MCP Connection panel, then press **Connect to server**. The token is held in the current browser tab's session storage and is sent as an Authorization bearer token. Do not paste it into public chats, source files, or screenshots.
+
+Configure a compatible MCP client with the endpoint above and HTTP header `Authorization: Bearer YOUR_MCP_API_TOKEN`.
+
+### Available MCP tools
+- `get_studio_world` — read the current world and parts
+- `create_part` — create a bounded block
+- `update_part` — change a part's name, position, size, or color
+- `delete_part` — delete a part by ID
+- `list_online_players` — list current public-room player sessions
+
+The editor syncs with the shared server world. The current world store is in server memory, so it resets if the Render service restarts. Persistent world saving, accounts, creator publishing, and production moderation still need a database and further implementation.
+
+## Safety and limits
+MCP tools are limited to bounded world editing and reading online player sessions. Part count is capped at 300; positions and sizes are validated server-side. Keep the MCP token private and only connect trusted clients.
