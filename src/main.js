@@ -25,11 +25,37 @@ for(let i=0;i<18;i++){const x=(Math.random()-.5)*35,z=(Math.random()-.5)*35;if(M
 for(let i=0;i<9;i++){const x=(Math.random()-.5)*32,z=(Math.random()-.5)*32;if(Math.abs(x)<5&&Math.abs(z)<5)continue;const trunk=block(x,1,z,.45,2,.45,'#8b6849');block(x,2.3,z,1.8,1.8,1.8,'#39865e');}
 const platform=block(0,.12,0,5,.25,5,'#e8eaf4');
 const avatar=new THREE.Group();
-const body=new THREE.Mesh(new THREE.BoxGeometry(.9,1.1,.5),mat('#7869dc'));body.position.y=1.2;body.castShadow=true;avatar.add(body);
-const head=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.72),mat('#f1bd91'));head.position.y=2.12;head.castShadow=true;avatar.add(head);
-const eyeMat=mat('#24314a');for(const x of [-.17,.17]){const eye=new THREE.Mesh(new THREE.BoxGeometry(.07,.09,.035),eyeMat);eye.position.set(x,2.18,.37);avatar.add(eye);}
-const legs=[];for(const x of [-.24,.24]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.32,.7,.36),mat('#e6eafa'));leg.position.set(x,.35,0);leg.castShadow=true;avatar.add(leg);legs.push(leg);}
-scene.add(avatar);avatar.position.set(0,0,0);
+const legs=[],arms=[];
+let avatarRig='R6';
+function part(parent,x,y,z,sx,sy,sz,color){const mesh=new THREE.Mesh(new THREE.BoxGeometry(sx,sy,sz),mat(color));mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;}
+function addLimb(parent,x,y,z,segments,color){const pivot=new THREE.Group();pivot.position.set(x,y,z);parent.add(pivot);let cursor=0;for(const seg of segments){const g=new THREE.Group();g.position.y=cursor;pivot.add(g);part(g,0,-seg.h/2,0,seg.w,seg.h,seg.d,color);cursor-=seg.h;}return pivot;}
+function buildAvatar(rig){
+ avatar.clear();legs.length=0;arms.length=0;avatarRig=rig;
+ const skin='#f1bd91',shirt='#7869dc',pants='#e6eafa';
+ if(rig==='R6'){
+  part(avatar,0,1.35,0,.9,1.1,.5,shirt);
+  part(avatar,0,2.18,0,.72,.72,.72,skin);
+  for(const x of [-.17,.17])part(avatar,x,2.22,.37,.07,.09,.035,'#24314a');
+  for(const x of [-.68,.68])arms.push(addLimb(avatar,x,1.72,0,[{h:.95,w:.34,d:.4}],shirt));
+  for(const x of [-.24,.24])legs.push(addLimb(avatar,x,.82,0,[{h:.82,w:.38,d:.42}],pants));
+ }else{
+  part(avatar,0,1.52,0,.82,.72,.46,shirt);
+  part(avatar,0,1.08,0,.68,.25,.4,'#5d53b6');
+  part(avatar,0,2.22,0,.7,.7,.7,skin);
+  for(const x of [-.16,.16])part(avatar,x,2.25,.36,.065,.085,.03,'#24314a');
+  for(const x of [-.53,.53]){
+   const upper=addLimb(avatar,x,1.78,0,[{h:.62,w:.28,d:.32}],shirt);
+   const lower=addLimb(upper,0,-.62,0,[{h:.58,w:.23,d:.27}],skin);
+   part(lower,0,-.62,0,.24,.2,.28,skin);arms.push(upper);
+  }
+  for(const x of [-.22,.22]){
+   const upper=addLimb(avatar,x,.94,0,[{h:.55,w:.32,d:.36}],pants);
+   addLimb(upper,0,-.55,0,[{h:.52,w:.27,d:.3}],pants);
+   part(upper,0,-1.12,.07,.3,.2,.42,'#394d78');legs.push(upper);
+  }
+ }
+}
+buildAvatar('R6');scene.add(avatar);avatar.position.set(0,0,0);
 const keys=new Set();let yaw=0,pitch=.22,velocityY=0,onGround=true,dragging=false,lastX=0,lastY=0,remotePlayers=new Map();
 let playerSpeed=5.5,jumpPower=7,currentExperience='Blockworld';
 const scriptedParts=new Map();
@@ -74,7 +100,7 @@ function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(ani
  avatar.position.z+=((Math.cos(yaw)*forward-Math.sin(yaw)*side)/len)*speed*dt;
  avatar.position.x=THREE.MathUtils.clamp(avatar.position.x,-22,22);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z,-22,22);
  if(keys.has('Space')&&onGround){velocityY=jumpPower;onGround=false;}velocityY-=18*dt;avatar.position.y+=velocityY*dt;if(avatar.position.y<=0){avatar.position.y=0;velocityY=0;onGround=true;}
- avatar.rotation.y=yaw;const moving=!!(forward||side);legs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(t*.012+i*Math.PI)*.6:0;});
+ avatar.rotation.y=yaw;const moving=!!(forward||side);legs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(t*.012+i*Math.PI)*.6:0;});arms.forEach((a,i)=>{a.rotation.x=moving?Math.sin(t*.012+i*Math.PI+Math.PI)*.45:0;});
  const target=new THREE.Vector3(avatar.position.x-Math.sin(yaw)*9,avatar.position.y+5+pitch*3,avatar.position.z-Math.cos(yaw)*9);camera.position.lerp(target,.09);camera.lookAt(avatar.position.x,avatar.position.y+1,avatar.position.z);
  if(room&&t-lastSend>60){room.send('move',{x:avatar.position.x,z:avatar.position.z});lastSend=t;}
  renderer.render(scene,camera);
@@ -134,6 +160,7 @@ $('run-game-script').onclick=()=>{
 
 document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>selectExperience(b.dataset.play));
 $('reset-player').onclick=()=>{avatar.position.set(0,0,0);yaw=0;pitch=.22;toast('Avatar reset!');};
+window.addEventListener('blockverse:rig',e=>{buildAvatar(e.detail==='R15'?'R15':'R6');});
 $('fullscreen').onclick=()=>{const el=$('.game-stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
 $('refresh-games').onclick=()=>toast('You are viewing the latest featured experiences.');
 $('safety-link').onclick=(e)=>{e.preventDefault();toast('Community safety tools will be available as accounts and multiplayer launch.');};
