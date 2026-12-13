@@ -9,7 +9,7 @@
     "preview": "vite preview --host 0.0.0.0"
   },
   "dependencies": {
-    "@colyseus/sdk": "^0.16.22",
+    "colyseus.js": "^0.16.22",
     "three": "^0.170.0"
   },
   "devDependencies": {
