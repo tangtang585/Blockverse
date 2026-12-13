@@ -29,3 +29,18 @@
   .mobile-controls .jump-control { width: 58px; height: 58px; }
   .stage-buttons button { padding: 7px 8px; }
 }
+
+
+/* Force the on-screen controller on touch-first phones, including wide landscape phones */
+@media (pointer: coarse) {
+  .game-stage { touch-action: none; min-height: 320px; height: min(68svh, 560px); }
+  #game-canvas, #game-canvas canvas { touch-action: none; }
+  .mobile-controls { display: flex !important; z-index: 5; bottom: max(16px, env(safe-area-inset-bottom)); }
+  .mobile-controls button { width: 52px; height: 52px; font-size: 18px; touch-action: none; }
+  .mobile-controls > div { grid-template-columns: repeat(3, 52px); gap: 6px; }
+  .mobile-controls .jump-control { width: 68px; height: 68px; font-size: 11px; }
+}
+@media (pointer: coarse) and (orientation: landscape) {
+  .game-stage { height: 72svh; }
+  .mobile-controls { bottom: max(10px, env(safe-area-inset-bottom)); }
+}
