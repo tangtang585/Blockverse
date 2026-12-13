@@ -31,7 +31,8 @@
         <button id="duplicate-part" title="Duplicate selected part">Duplicate</button>
         <button id="undo-action" title="Undo">↶</button>
         <button id="redo-action" title="Redo">↷</button>
-        <button id="open-scripts" title="Open JavaScript editor">JS Script</button>
+        <button id="open-scripts" title="Open script editor">Script Editor</button>
+        <button id="open-marketplace" title="Open Roblox Creator Store">Marketplace</button>
         <button id="playtest-world" title="Playtest world">▶ Play</button>
       </div>
       <div class="viewport-label">3D EDITOR <span>DRAG TO ORBIT · SCROLL TO ZOOM</span></div>
@@ -64,12 +65,19 @@
     </aside>
   </main>
   <section id="script-dock" class="script-dock" hidden>
-    <header><strong>JavaScript Editor</strong><div><button id="run-script">▶ Run</button><button id="stop-script">■ Stop</button><button id="close-scripts">✕</button></div></header>
+    <header><strong>Script Editor</strong><div><label class="language-picker">Language <select id="script-language"><option value="javascript">JavaScript</option><option value="lua">Lua</option></select></label><button id="run-script">▶ Run</button><button id="stop-script">■ Stop</button><button id="close-scripts">✕</button></div></header>
     <div class="script-help">Use <code>api.createPart(name, x, y, z)</code>, <code>api.setColor(name, "#ff8844")</code>, <code>api.movePart(name, x, y, z)</code> and <code>console.log()</code>.</div>
     <textarea id="script-source" spellcheck="false" autocapitalize="off" autocomplete="off">const block = api.createPart("My JavaScript Part", 0, 2, 0);
 api.setColor("My JavaScript Part", "#ff8844");
 console.log("Hello from BLOCKVERSE Studio!");</textarea>
     <pre id="script-output" aria-live="polite">Ready.</pre>
+  </section>
+  <section id="marketplace-dock" class="marketplace-dock" hidden>
+    <header><strong>Roblox Creator Store</strong><button id="close-marketplace">✕</button></header>
+    <p>Find creator assets on Roblox. Choose a category and search the official Creator Store.</p>
+    <div class="marketplace-search"><select id="market-category"><option value="models">Models</option><option value="plugins">Plugins</option><option value="decals">Decals</option><option value="audio">Audio</option><option value="meshes">Meshes</option></select><input id="market-query" placeholder="Search Creator Store…" maxlength="100"><button id="market-search">Search</button></div>
+    <div class="marketplace-note">Search opens Roblox Creator Store in a new tab. Asset importing into BLOCKVERSE is not enabled yet; Roblox assets are not automatically compatible with this editor.</div>
+    <a id="creator-store-link" href="https://create.roblox.com/store/models" target="_blank" rel="noopener noreferrer">Open Roblox Creator Store ↗</a>
   </section>
   <script type="module" src="/src/studio.js"></script>
 </body>
