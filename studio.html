@@ -32,6 +32,7 @@
         <button id="undo-action" title="Undo">↶</button>
         <button id="redo-action" title="Redo">↷</button>
         <button id="open-scripts" title="Open script editor">Script Editor</button>
+        <button id="open-gui" title="Open GUI editor">GUI Editor</button>
         <button id="open-marketplace" title="Open Roblox Creator Store">Marketplace</button>
         <button id="playtest-world" title="Playtest world">▶ Play</button>
       </div>
@@ -72,6 +73,7 @@ api.setColor("My JavaScript Part", "#ff8844");
 console.log("Hello from BLOCKVERSE Studio!");</textarea>
     <pre id="script-output" aria-live="polite">Ready.</pre>
   </section>
+  <section id="gui-dock" class="gui-dock" hidden><header><strong>BLOCKVERSE GUI Editor</strong><div><button id="gui-add-frame">＋ Frame</button><button id="gui-add-label">＋ TextLabel</button><button id="gui-add-button">＋ TextButton</button><button id="close-gui">✕</button></div></header><div class="gui-editor-layout"><aside class="gui-hierarchy"><b>UI EXPLORER</b><div id="gui-list"></div></aside><div class="gui-workspace"><div class="gui-stage-wrap"><div id="gui-stage" class="gui-stage"><span class="gui-stage-empty">Your game UI preview</span></div></div><div class="gui-properties"><b>PROPERTIES</b><div id="gui-empty">Select a UI object to edit it.</div><form id="gui-form" hidden><label>Name<input id="gui-name" maxlength="40"></label><label>Text<input id="gui-text" maxlength="100"></label><div class="gui-prop-grid"><label>X %<input id="gui-x" type="number" min="0" max="100"></label><label>Y %<input id="gui-y" type="number" min="0" max="100"></label><label>Width %<input id="gui-w" type="number" min="2" max="100"></label><label>Height %<input id="gui-h" type="number" min="2" max="100"></label><label>Font size<input id="gui-font" type="number" min="8" max="48"></label></div><label>Background<input id="gui-bg" type="color"></label><label>Text color<input id="gui-fg" type="color"></label><button class="studio-primary full-width" type="submit">Apply UI properties</button><button id="gui-delete" class="studio-danger full-width" type="button">Delete UI object</button></form></div></div></div></section>
   <section id="marketplace-dock" class="marketplace-dock" hidden>
     <header><strong>Roblox Creator Store</strong><button id="close-marketplace">✕</button></header>
     <p>Find creator assets on Roblox. Choose a category and search the official Creator Store.</p>
