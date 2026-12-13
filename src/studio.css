@@ -23,3 +23,22 @@
   .studio-back { padding: 8px; }
   .studio-top-actions { gap: 5px; }
 }
+
+.studio-toolbar{position:absolute;z-index:4;top:64px;left:50%;transform:translateX(-50%);display:flex;align-items:center;gap:5px;max-width:calc(100% - 20px);overflow-x:auto;padding:6px;background:#0b1220eF;border:1px solid #ffffff20;border-radius:11px;box-shadow:0 8px 25px #0004}
+.studio-toolbar button{flex:0 0 auto;border:1px solid #34425c;background:#182338;color:#dce6fa;border-radius:7px;padding:8px 10px;font:600 10px 'DM Sans';min-height:34px}
+.studio-toolbar button.active{background:#70e8dc;color:#08131c;border-color:#70e8dc}
+.studio-toolbar button:disabled{opacity:.35}
+.toolbar-divider{width:1px;height:22px;background:#40506b;margin:0 3px;flex:0 0 auto}
+.script-dock{position:fixed;z-index:50;left:12px;right:12px;bottom:12px;height:min(420px,65dvh);background:#0d1524;border:1px solid #35435c;border-radius:12px;box-shadow:0 16px 60px #000b;display:flex;flex-direction:column;padding:12px;gap:9px}
+.script-dock[hidden]{display:none}
+.script-dock header{display:flex;justify-content:space-between;align-items:center;color:#edf3ff;font-size:13px}
+.script-dock header div{display:flex;gap:6px}
+.script-dock button{border:1px solid #34425c;background:#1b2940;color:#edf3ff;border-radius:7px;padding:8px 12px;min-height:36px}
+#run-script{background:#70e8dc;color:#07141b;font-weight:800}
+.script-help{font-size:10px;line-height:1.6;color:#a9b8d1}
+.script-help code{color:#80e8dc}
+#script-source{width:100%;flex:1;min-height:120px;resize:vertical;background:#080e19;color:#d7e6ff;border:1px solid #293750;border-radius:8px;padding:12px;font:12px/1.55 ui-monospace,monospace;tab-size:2}
+#script-output{max-height:76px;overflow:auto;margin:0;padding:8px;background:#080e19;border-radius:7px;color:#8ee8c0;font:10px/1.5 ui-monospace,monospace;white-space:pre-wrap}
+#studio-canvas.playtesting:after{content:'PLAYTEST';position:absolute;right:15px;bottom:15px;padding:7px 10px;border-radius:6px;background:#70e8dc;color:#09131d;font-size:10px;font-weight:800}
+@media(max-width:560px){.studio-toolbar{top:52px;width:calc(100% - 16px);justify-content:flex-start}.studio-viewport{position:relative}.viewport-label{top:98px}.viewport-actions{top:96px}.script-dock{left:6px;right:6px;bottom:max(6px,env(safe-area-inset-bottom));height:72dvh;padding:9px}.script-dock header{font-size:12px}.studio-sidebar{max-height:30dvh}}
+@media(min-width:561px){.studio-toolbar{top:12px;left:50%;}}
