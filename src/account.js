@@ -1,3 +1,4 @@
+import './account.css';
 import { createClient } from '@supabase/supabase-js';
 const $ = id => document.getElementById(id);
 const url = import.meta.env.VITE_SUPABASE_URL || '';
