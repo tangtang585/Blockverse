@@ -74,7 +74,8 @@ $('run-script').onclick=()=>{
 };
 window.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo-action').click();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();$('redo-action').click();}if(e.key==='Delete'&&selectedId)$('delete-part').click();});
 updateHistoryButtons();
-\nconst raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+
+const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
 let startX=0,startY=0,moved=false;
 const activeTouches=new Map();
 renderer.domElement.style.touchAction='none';
