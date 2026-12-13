@@ -113,6 +113,12 @@ let gameScriptFrame=null,gameScriptHandler=null;
 const scriptStorageKey=()=> 'blockverse_game_script_'+currentExperience.toLowerCase().replace(/[^a-z0-9]+/g,'_');
 function selectExperience(name){
  currentExperience=name;
+ const card=document.querySelector('.game-card[data-game="'+CSS.escape(name)+'"]');
+ const gameId=card?.dataset.gameId||'UNASSIGNED';
+ $('play').dataset.gameId=gameId;
+ $('play').querySelector('h2').textContent='Play '+name+' · '+gameId;
+ const idChip=$('play').querySelector('#active-game-id');
+ if(idChip)idChip.textContent='GAME ID: '+gameId;
  $('play').querySelector('h2').textContent='Play '+name;
  $('play').querySelector('.stage-chip').textContent=name.toUpperCase()+' / LOCAL EXPERIENCE';
  $('game-script-title').textContent=name+' Scripts';
@@ -159,6 +165,13 @@ $('run-game-script').onclick=()=>{
 };
 
 document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>selectExperience(b.dataset.play));
+document.querySelectorAll('.game-card').forEach(card=>{
+ const id=card.dataset.gameId;
+ card.querySelector('.game-id')?.addEventListener('click',async()=>{
+  try{await navigator.clipboard.writeText(id);toast('Copied game ID: '+id);}catch{toast('Game ID: '+id);}
+ });
+});
+$('play').querySelector('.section-heading > div').insertAdjacentHTML('beforeend','<small id="active-game-id" class="active-game-id">GAME ID: BV-100001</small>');
 $('reset-player').onclick=()=>{avatar.position.set(0,0,0);yaw=0;pitch=.22;toast('Avatar reset!');};
 window.addEventListener('blockverse:rig',e=>{buildAvatar(e.detail==='R15'?'R15':'R6');});
 $('fullscreen').onclick=()=>{const el=$('.game-stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
