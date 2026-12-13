@@ -27,7 +27,7 @@ class WorldRoom extends Room {
   onLeave(client){this.state.players.delete(client.sessionId);onlinePlayers.delete(client.sessionId);}
 }
 
-const studioWorld = { name:'Untitled World', parts:[], updatedAt:new Date().toISOString() };
+const studioWorld = { name:'Untitled World', parts:[], gui:[], updatedAt:new Date().toISOString() };
 const clamp = (n,min,max) => Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):0));
 function cleanPart(input, existing={}) {
   const source={...existing,...(input||{})};
@@ -46,6 +46,8 @@ function cleanWorld(input) {
   const parts=Array.isArray(input?.parts)?input.parts.slice(0,300).map(p=>cleanPart(p)):studioWorld.parts;
   studioWorld.name=typeof input?.name==='string'?input.name.slice(0,60):studioWorld.name;
   studioWorld.parts=parts;
+  const gui=Array.isArray(input?.gui)?input.gui.slice(0,100):studioWorld.gui;
+  studioWorld.gui=gui.map(item=>({id:typeof item.id==='string'?item.id.slice(0,80):randomUUID(),type:['frame','label','button'].includes(item.type)?item.type:'label',name:typeof item.name==='string'?item.name.slice(0,40):'UI Object',text:typeof item.text==='string'?item.text.slice(0,100):'',x:clamp(item.x,0,100),y:clamp(item.y,0,100),w:clamp(item.w,2,100),h:clamp(item.h,2,100),font:clamp(item.font??16,8,48),bg:typeof item.bg==='string'&&/^#[0-9a-fA-F]{6}$/.test(item.bg)?item.bg:'#26364f',fg:typeof item.fg==='string'&&/^#[0-9a-fA-F]{6}$/.test(item.fg)?item.fg:'#ffffff'}));
   studioWorld.updatedAt=new Date().toISOString();
   return studioWorld;
 }
