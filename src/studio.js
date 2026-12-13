@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { TransformControls } from 'three/addons/controls/TransformControls.js';
 import './studio.css';
 
 const $=id=>document.getElementById(id);
@@ -15,10 +16,13 @@ scene.add(new THREE.HemisphereLight(0xe8f5ff,0x60708a,2));const sun=new THREE.Di
 const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),new THREE.MeshStandardMaterial({color:'#34475b',roughness:1}));ground.rotation.x=-Math.PI/2;ground.position.y=-.12;ground.receiveShadow=true;scene.add(ground);
 const grid=new THREE.GridHelper(200,100,'#71859c','#40546b');grid.position.y=-.1;scene.add(grid);
 const group=new THREE.Group();scene.add(group);
+const transform=new TransformControls(camera,renderer.domElement);scene.add(transform);
+transform.addEventListener('dragging-changed',e=>{drag=e.value;});
+transform.addEventListener('objectChange',()=>{const m=transform.object,p=world.parts.find(x=>x.id===m?.userData.partId);if(!p)return;p.position={x:+m.position.x.toFixed(2),y:+m.position.y.toFixed(2),z:+m.position.z.toFixed(2)};p.size={x:+m.scale.x.toFixed(2),y:+m.scale.y.toFixed(2),z:+m.scale.z.toFixed(2)};changed=true;showProperties();});
 let world={name:'Untitled World',parts:[]},selectedId=null,meshes=new Map(),drag=false,lastX=0,lastY=0,angle=.65,elevation=.55,zoom=22,syncing=false,changed=false;
 const material=color=>new THREE.MeshStandardMaterial({color,roughness:.78});
-function rebuild(){group.clear();meshes.clear();for(const p of world.parts){const m=new THREE.Mesh(new THREE.BoxGeometry(p.size.x,p.size.y,p.size.z),material(p.color));m.position.set(p.position.x,p.position.y,p.position.z);m.castShadow=true;m.receiveShadow=true;m.userData.partId=p.id;group.add(m);meshes.set(p.id,m);if(p.id===selectedId)group.add(new THREE.BoxHelper(m,0x7de9df));}$('part-count').textContent=world.parts.length;$('part-list').innerHTML='';if(!world.parts.length)$('part-list').innerHTML='<p class="empty-note">No parts yet. Add a block to start building.</p>';for(const p of world.parts){const b=document.createElement('button');b.className='part-item'+(p.id===selectedId?' selected':'');b.textContent='▧  '+p.name;b.onclick=()=>selectPart(p.id);$('part-list').appendChild(b);}showProperties();}
-function selectPart(id){selectedId=id;rebuild();}
+function rebuild(){transform.detach();group.clear();meshes.clear();for(const p of world.parts){const geometry=p.shape==='sphere'?new THREE.SphereGeometry(.5,24,16):p.shape==='cylinder'?new THREE.CylinderGeometry(.5,.5,1,24):new THREE.BoxGeometry(1,1,1);const m=new THREE.Mesh(geometry,material(p.color));m.scale.set(p.size.x,p.size.y,p.size.z);m.position.set(p.position.x,p.position.y,p.position.z);m.castShadow=true;m.receiveShadow=true;m.userData.partId=p.id;group.add(m);meshes.set(p.id,m);if(p.id===selectedId)group.add(new THREE.BoxHelper(m,0x7de9df));}$('part-count').textContent=world.parts.length;$('part-list').innerHTML='';if(!world.parts.length)$('part-list').innerHTML='<p class="empty-note">No parts yet. Add a block to start building.</p>';for(const p of world.parts){const b=document.createElement('button');b.className='part-item'+(p.id===selectedId?' selected':'');b.textContent='▧  '+p.name;b.onclick=()=>selectPart(p.id);$('part-list').appendChild(b);}showProperties();}
+function selectPart(id){selectedId=id;rebuild();if(id){const m=meshes.get(id);if(m)transform.attach(m);}}
 function showProperties(){const p=world.parts.find(x=>x.id===selectedId);$('no-selection').hidden=!!p;$('properties-form').hidden=!p;if(!p)return;$('prop-name').value=p.name;$('prop-x').value=p.position.x;$('prop-y').value=p.position.y;$('prop-z').value=p.position.z;$('prop-sx').value=p.size.x;$('prop-sy').value=p.size.y;$('prop-sz').value=p.size.z;$('prop-color').value=p.color;}
 function setStatus(text,online=false){$('studio-status').textContent='● '+text;$('studio-status').classList.toggle('online',online);}
 async function api(path,options={}){if(!token)throw new Error('Add your Render MCP access token first.');const r=await fetch(SERVER_ORIGIN+path,{...options,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...options.headers}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Server request failed ('+r.status+')');return data;}
@@ -26,13 +30,48 @@ async function syncWorld(){if(syncing)return;syncing=true;try{const data=await a
 async function saveWorld(){try{const data=await api('/api/studio/world',{method:'POST',body:JSON.stringify(world)});world=data;changed=false;rebuild();setStatus('Saved · shared Studio world',true);}catch(e){setStatus(e.message);}}
 $('connect-server').onclick=async()=>{token=$('mcp-token').value.trim();if(!token){setStatus('Paste your access token');return;}sessionStorage.setItem(tokenKey,token);await syncWorld();};
 $('save-world').onclick=saveWorld;$('refresh-world').onclick=syncWorld;
-$('add-block').onclick=()=>{const p={id:crypto.randomUUID(),name:'Block '+(world.parts.length+1),position:{x:0,y:1,z:0},size:{x:2,y:2,z:2},color:'#7d83ee'};world.parts.push(p);selectedId=p.id;changed=true;rebuild();saveWorld();};
-$('add-platform').onclick=()=>{const p={id:crypto.randomUUID(),name:'Platform',position:{x:0,y:.25,z:0},size:{x:8,y:.5,z:8},color:'#69b994'};world.parts.push(p);selectedId=p.id;changed=true;rebuild();saveWorld();};
-$('properties-form').onsubmit=e=>{e.preventDefault();const p=world.parts.find(x=>x.id===selectedId);if(!p)return;p.name=$('prop-name').value.slice(0,40)||'Part';p.position={x:Number($('prop-x').value),y:Number($('prop-y').value),z:Number($('prop-z').value)};p.size={x:Math.max(.2,Math.min(20,Number($('prop-sx').value))),y:Math.max(.2,Math.min(20,Number($('prop-sy').value))),z:Math.max(.2,Math.min(20,Number($('prop-sz').value)))};p.color=$('prop-color').value;changed=true;rebuild();saveWorld();};
-$('delete-part').onclick=()=>{world.parts=world.parts.filter(p=>p.id!==selectedId);selectedId=null;changed=true;rebuild();saveWorld();};
+$('add-block').onclick=()=>{pushHistory();const p={id:crypto.randomUUID(),name:'Block '+(world.parts.length+1),shape:'box',position:{x:0,y:1,z:0},size:{x:2,y:2,z:2},color:'#7d83ee'};world.parts.push(p);selectedId=p.id;changed=true;rebuild();saveWorld();};
+$('add-platform').onclick=()=>{pushHistory();const p={id:crypto.randomUUID(),name:'Platform',shape:'box',position:{x:0,y:.25,z:0},size:{x:8,y:.5,z:8},color:'#69b994'};world.parts.push(p);selectedId=p.id;changed=true;rebuild();saveWorld();};
+$('properties-form').onsubmit=e=>{e.preventDefault();pushHistory();const p=world.parts.find(x=>x.id===selectedId);if(!p)return;p.name=$('prop-name').value.slice(0,40)||'Part';p.position={x:Number($('prop-x').value),y:Number($('prop-y').value),z:Number($('prop-z').value)};p.size={x:Math.max(.2,Math.min(20,Number($('prop-sx').value))),y:Math.max(.2,Math.min(20,Number($('prop-sy').value))),z:Math.max(.2,Math.min(20,Number($('prop-sz').value)))};p.color=$('prop-color').value;changed=true;rebuild();saveWorld();};
+$('delete-part').onclick=()=>{pushHistory();transform.detach();world.parts=world.parts.filter(p=>p.id!==selectedId);selectedId=null;changed=true;rebuild();saveWorld();};
 $('frame-world').onclick=()=>{angle=.65;elevation=.55;zoom=22;};
 $('copy-endpoint').onclick=async()=>{try{await navigator.clipboard.writeText($('mcp-endpoint').textContent);setStatus('MCP endpoint copied',true);}catch{setStatus('Copy not available in this browser');}};
-const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
+
+/* Studio editing tools, history, playtest and isolated JavaScript runner */
+let undoStack=[],redoStack=[],playtest=false,scriptFrame=null;
+function pushHistory(){undoStack.push(JSON.stringify(world));if(undoStack.length>60)undoStack.shift();redoStack=[];updateHistoryButtons();}
+function updateHistoryButtons(){$('undo-action').disabled=!undoStack.length;$('redo-action').disabled=!redoStack.length;}
+function restoreSnapshot(stack,other){if(!stack.length)return;other.push(JSON.stringify(world));world=JSON.parse(stack.pop());selectedId=null;changed=true;rebuild();updateHistoryButtons();}
+$('undo-action').onclick=()=>restoreSnapshot(undoStack,redoStack);
+$('redo-action').onclick=()=>restoreSnapshot(redoStack,undoStack);
+$('duplicate-part').onclick=()=>{const p=world.parts.find(x=>x.id===selectedId);if(!p)return;pushHistory();const copy=JSON.parse(JSON.stringify(p));copy.id=crypto.randomUUID();copy.name=p.name+' Copy';copy.position.x+=2;world.parts.push(copy);selectedId=copy.id;changed=true;rebuild();saveWorld();};
+function setTool(mode){transform.setMode(mode);document.querySelectorAll('.studio-toolbar button[id^="tool-"]').forEach(b=>b.classList.toggle('active',b.id==='tool-'+mode));if(mode==='select')transform.detach();else{const m=meshes.get(selectedId);if(m)transform.attach(m);}}
+$('tool-select').onclick=()=>setTool('select');$('tool-move').onclick=()=>setTool('move');$('tool-rotate').onclick=()=>setTool('rotate');$('tool-scale').onclick=()=>setTool('scale');
+$('playtest-world').onclick=()=>{playtest=!playtest;$('playtest-world').textContent=playtest?'■ Stop test':'▶ Play';setStatus(playtest?'Playtest mode · editing paused':'Edit mode',true);$('studio-canvas').classList.toggle('playtesting',playtest);transform.enabled=!playtest;};
+$('open-scripts').onclick=()=>{$('script-dock').hidden=false;};
+$('close-scripts').onclick=()=>{$('script-dock').hidden=true;};
+function stopScript(){if(scriptFrame){scriptFrame.remove();scriptFrame=null;}$('script-output').textContent+='\nScript stopped.';}
+$('stop-script').onclick=stopScript;
+$('run-script').onclick=()=>{
+ stopScript();
+ const output=$('script-output');output.textContent='Running JavaScript…';
+ const frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');
+ frame.srcdoc='<!doctype html><meta charset="utf-8"><script>let stopped=false;addEventListener("message",async e=>{if(e.data?.type!=="run")return;const out=(...a)=>parent.postMessage({type:"log",items:a.map(x=>{try{return typeof x==="string"?x:JSON.stringify(x)}catch{return String(x)}})},"*");const api={createPart:(name,x=0,y=1,z=0)=>parent.postMessage({type:"create",name:String(name).slice(0,40),x:Number(x)||0,y:Number(y)||0,z:Number(z)||0},"*"),setColor:(name,color)=>parent.postMessage({type:"color",name:String(name),color:String(color)},"*"),movePart:(name,x,y,z)=>parent.postMessage({type:"move",name:String(name),x:Number(x)||0,y:Number(y)||0,z:Number(z)||0},"*")};try{new Function("api","console",e.data.code)(api,{log:out,warn:out,error:out});}catch(err){parent.postMessage({type:"error",message:String(err)},"*");}});<\/script>';
+ document.body.appendChild(frame);scriptFrame=frame;
+ window.addEventListener('message',function handler(e){
+  if(!scriptFrame||e.source!==scriptFrame.contentWindow)return;
+  const d=e.data||{};
+  if(d.type==='log')output.textContent+='\n'+d.items.join(' ');
+  if(d.type==='error')output.textContent+='\nERROR: '+d.message;
+  if(d.type==='create'){pushHistory();const p={id:crypto.randomUUID(),name:d.name||'Script Part',shape:'box',position:{x:d.x,y:d.y,z:d.z},size:{x:2,y:2,z:2},color:'#70e8dc'};world.parts.push(p);changed=true;rebuild();}
+  if(d.type==='color'||d.type==='move'){const p=world.parts.find(x=>x.name===d.name);if(p){pushHistory();if(d.type==='color'&&/^#[0-9a-f]{6}$/i.test(d.color))p.color=d.color;if(d.type==='move')p.position={x:d.x,y:d.y,z:d.z};changed=true;rebuild();}}
+  if(d.type==='error')window.removeEventListener('message',handler);
+ });
+ frame.contentWindow.postMessage({type:'run',code:$('script-source').value},'*');
+};
+window.addEventListener('keydown',e=>{if(e.target.matches('input,textarea'))return;if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='z'){e.preventDefault();$('undo-action').click();}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='y'){e.preventDefault();$('redo-action').click();}if(e.key==='Delete'&&selectedId)$('delete-part').click();});
+updateHistoryButtons();
+\nconst raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
 let startX=0,startY=0,moved=false;
 const activeTouches=new Map();
 renderer.domElement.style.touchAction='none';
