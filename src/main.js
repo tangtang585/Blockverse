@@ -31,6 +31,8 @@ const eyeMat=mat('#24314a');for(const x of [-.17,.17]){const eye=new THREE.Mesh(
 const legs=[];for(const x of [-.24,.24]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.32,.7,.36),mat('#e6eafa'));leg.position.set(x,.35,0);leg.castShadow=true;avatar.add(leg);legs.push(leg);}
 scene.add(avatar);avatar.position.set(0,0,0);
 const keys=new Set();let yaw=0,pitch=.22,velocityY=0,onGround=true,dragging=false,lastX=0,lastY=0,remotePlayers=new Map();
+let playerSpeed=5.5,jumpPower=7,currentExperience='Blockworld';
+const scriptedParts=new Map();
 addEventListener('keydown',e=>{keys.add(e.code);if(['Space','ArrowUp','ArrowDown'].includes(e.code))e.preventDefault();});
 addEventListener('keyup',e=>keys.delete(e.code));
 const canvas=renderer.domElement;
@@ -67,11 +69,11 @@ let lastSend=0;
 function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(animate.last||t))/1000);animate.last=t;
  const forward=(keys.has('KeyW')||keys.has('ArrowUp')?1:0)-(keys.has('KeyS')||keys.has('ArrowDown')?1:0);
  const side=(keys.has('KeyD')||keys.has('ArrowRight')?1:0)-(keys.has('KeyA')||keys.has('ArrowLeft')?1:0);
- const len=Math.hypot(forward,side)||1,speed=5.5;
+ const len=Math.hypot(forward,side)||1,speed=playerSpeed;
  avatar.position.x+=((Math.sin(yaw)*forward+Math.cos(yaw)*side)/len)*speed*dt;
  avatar.position.z+=((Math.cos(yaw)*forward-Math.sin(yaw)*side)/len)*speed*dt;
  avatar.position.x=THREE.MathUtils.clamp(avatar.position.x,-22,22);avatar.position.z=THREE.MathUtils.clamp(avatar.position.z,-22,22);
- if(keys.has('Space')&&onGround){velocityY=7;onGround=false;}velocityY-=18*dt;avatar.position.y+=velocityY*dt;if(avatar.position.y<=0){avatar.position.y=0;velocityY=0;onGround=true;}
+ if(keys.has('Space')&&onGround){velocityY=jumpPower;onGround=false;}velocityY-=18*dt;avatar.position.y+=velocityY*dt;if(avatar.position.y<=0){avatar.position.y=0;velocityY=0;onGround=true;}
  avatar.rotation.y=yaw;const moving=!!(forward||side);legs.forEach((l,i)=>{l.rotation.x=moving?Math.sin(t*.012+i*Math.PI)*.6:0;});
  const target=new THREE.Vector3(avatar.position.x-Math.sin(yaw)*9,avatar.position.y+5+pitch*3,avatar.position.z-Math.cos(yaw)*9);camera.position.lerp(target,.09);camera.lookAt(avatar.position.x,avatar.position.y+1,avatar.position.z);
  if(room&&t-lastSend>60){room.send('move',{x:avatar.position.x,z:avatar.position.z});lastSend=t;}
@@ -79,7 +81,58 @@ function animate(t){requestAnimationFrame(animate);const dt=Math.min(.04,(t-(ani
 }
 requestAnimationFrame(animate);
 $('jump-in').onclick=()=>$('play').scrollIntoView({behavior:'smooth'});
-document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{toast(b.dataset.play+' is part of the Blockverse starter demo.');$('play').scrollIntoView({behavior:'smooth'});});
+
+/* Per-experience JavaScript scripting. Each experience has its own saved script. */
+let gameScriptFrame=null,gameScriptHandler=null;
+const scriptStorageKey=()=> 'blockverse_game_script_'+currentExperience.toLowerCase().replace(/[^a-z0-9]+/g,'_');
+function selectExperience(name){
+ currentExperience=name;
+ $('play').querySelector('h2').textContent='Play '+name;
+ $('play').querySelector('.stage-chip').textContent=name.toUpperCase()+' / LOCAL EXPERIENCE';
+ $('game-script-title').textContent=name+' Scripts';
+ $('game-script-source').value=localStorage.getItem(scriptStorageKey())||defaultExperienceScript(name);
+ $('game-script-output').textContent='Ready · '+name;
+ $('play').scrollIntoView({behavior:'smooth'});
+}
+function defaultExperienceScript(name){
+ if(name==='Sky Racers')return 'console.log("Sky Racers script ready!");\napi.setPlayerSpeed(9);\napi.createPart("Checkpoint", 0, 1, -8, "#4fc3f7");';
+ if(name==='Neon Arena')return 'console.log("Neon Arena script ready!");\napi.setPlayerSpeed(6.5);\napi.setJumpPower(8);\napi.createPart("Arena Marker", 0, 1, 4, "#ed68d2");';
+ return 'console.log("Hello from Blockworld!");\napi.createPart("My Script Block", 3, 1, 0, "#ff8844");\napi.setPlayerSpeed(7);';
+}
+function stopGameScript(){
+ if(gameScriptHandler){removeEventListener('message',gameScriptHandler);gameScriptHandler=null;}
+ if(gameScriptFrame){gameScriptFrame.remove();gameScriptFrame=null;}
+}
+$('open-game-scripts').onclick=()=>{$('game-script-dock').hidden=false;$('game-script-source').value=localStorage.getItem(scriptStorageKey())||defaultExperienceScript(currentExperience);};
+$('close-game-scripts').onclick=()=>{$('game-script-dock').hidden=true;};
+$('stop-game-script').onclick=()=>{stopGameScript();$('game-script-output').textContent+='\nStopped.';};
+$('game-script-source').addEventListener('input',()=>localStorage.setItem(scriptStorageKey(),$('game-script-source').value));
+$('run-game-script').onclick=()=>{
+ stopGameScript();
+ const output=$('game-script-output'),code=$('game-script-source').value;
+ localStorage.setItem(scriptStorageKey(),code);output.textContent='Running '+currentExperience+' script…';
+ const frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');
+ frame.srcdoc='<!doctype html><meta charset="utf-8"><script>addEventListener("message",e=>{if(e.data?.type!=="run")return;const send=(type,data={})=>parent.postMessage({type,...data},"*");const api={createPart:(name,x=0,y=1,z=0,color="#70e8dc")=>send("create",{name:String(name).slice(0,40),x:Number(x)||0,y:Number(y)||0,z:Number(z)||0,color:String(color)}),setPlayerSpeed:v=>send("speed",{value:Number(v)}),setJumpPower:v=>send("jump",{value:Number(v)}),setSkyColor:color=>send("sky",{color:String(color)})};const log=(...a)=>send("log",{items:a.map(v=>{try{return typeof v==="string"?v:JSON.stringify(v)}catch{return String(v)}})});try{new Function("api","console",e.data.code)(api,{log,warn:log,error:log});}catch(err){send("error",{message:String(err)});}});<\/script>';
+ document.body.appendChild(frame);gameScriptFrame=frame;
+ gameScriptHandler=e=>{
+  if(!gameScriptFrame||e.source!==gameScriptFrame.contentWindow)return;
+  const d=e.data||{};
+  if(d.type==='log')output.textContent+='\n'+d.items.join(' ');
+  if(d.type==='error')output.textContent+='\nERROR: '+d.message;
+  if(d.type==='speed')playerSpeed=THREE.MathUtils.clamp(Number(d.value)||5.5,1,20);
+  if(d.type==='jump')jumpPower=THREE.MathUtils.clamp(Number(d.value)||7,1,18);
+  if(d.type==='sky'&&/^#[0-9a-f]{6}$/i.test(d.color)){scene.background=new THREE.Color(d.color);scene.fog.color.set(d.color);}
+  if(d.type==='create'){
+   const name=String(d.name||'Script Part'),color=/^#[0-9a-f]{6}$/i.test(d.color)?d.color:'#70e8dc';
+   const mesh=block(THREE.MathUtils.clamp(d.x,-22,22),THREE.MathUtils.clamp(d.y,-.4,20),THREE.MathUtils.clamp(d.z,-22,22),2,2,2,color);
+   scriptedParts.set(name,mesh);output.textContent+='\nCreated '+name;
+  }
+ };
+ addEventListener('message',gameScriptHandler);
+ frame.contentWindow.postMessage({type:'run',code},'*');
+};
+
+document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>selectExperience(b.dataset.play));
 $('reset-player').onclick=()=>{avatar.position.set(0,0,0);yaw=0;pitch=.22;toast('Avatar reset!');};
 $('fullscreen').onclick=()=>{const el=$('.game-stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
 $('refresh-games').onclick=()=>toast('You are viewing the latest featured experiences.');
