@@ -2,10 +2,10 @@ import * as THREE from 'three';
 import './studio.css';
 
 const $=id=>document.getElementById(id);
-const tokenKey='blockverse_mcp_token';
+const tokenKey='blockverse_mcp_token';\nconst SERVER_ORIGIN='https://blockverse-multiplayer-t2xz.onrender.com';
 let token=sessionStorage.getItem(tokenKey)||'';
 $('mcp-token').value=token;
-$('mcp-endpoint').textContent=location.origin.replace(/^http/,'https')+'/mcp';
+$('mcp-endpoint').textContent=SERVER_ORIGIN+'/mcp';
 const scene=new THREE.Scene();scene.background=new THREE.Color('#18263a');
 const camera=new THREE.PerspectiveCamera(55,1,.1,500);camera.position.set(12,12,16);
 const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.6));renderer.shadowMap.enabled=true;$('studio-canvas').appendChild(renderer.domElement);
@@ -19,7 +19,7 @@ function rebuild(){group.clear();meshes.clear();for(const p of world.parts){cons
 function selectPart(id){selectedId=id;rebuild();}
 function showProperties(){const p=world.parts.find(x=>x.id===selectedId);$('no-selection').hidden=!!p;$('properties-form').hidden=!p;if(!p)return;$('prop-name').value=p.name;$('prop-x').value=p.position.x;$('prop-y').value=p.position.y;$('prop-z').value=p.position.z;$('prop-sx').value=p.size.x;$('prop-sy').value=p.size.y;$('prop-sz').value=p.size.z;$('prop-color').value=p.color;}
 function setStatus(text,online=false){$('studio-status').textContent=(online?'● ':'● ')+text;$('studio-status').classList.toggle('online',online);}
-async function api(path,options={}){if(!token)throw new Error('Add your Render MCP access token first.');const r=await fetch(path,{...options,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...options.headers}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Server request failed ('+r.status+')');return data;}
+async function api(path,options={}){if(!token)throw new Error('Add your Render MCP access token first.');const r=await fetch(SERVER_ORIGIN+path,{...options,headers:{'Content-Type':'application/json','Authorization':'Bearer '+token,...options.headers}});const data=await r.json().catch(()=>({}));if(!r.ok)throw new Error(data.error||'Server request failed ('+r.status+')');return data;}
 async function syncWorld(){if(syncing)return;syncing=true;try{const data=await api('/api/studio/world');world=data;rebuild();setStatus('Connected · live sync',true);}catch(e){setStatus(e.message); }finally{syncing=false;}}
 async function saveWorld(){try{const data=await api('/api/studio/world',{method:'POST',body:JSON.stringify(world)});world=data;rebuild();setStatus('Saved · shared Studio world',true);}catch(e){setStatus(e.message);}}
 $('connect-server').onclick=async()=>{token=$('mcp-token').value.trim();if(!token){setStatus('Paste your access token');return;}sessionStorage.setItem(tokenKey,token);await syncWorld();};
