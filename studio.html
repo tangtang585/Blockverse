@@ -20,6 +20,18 @@
     </aside>
     <section class="studio-viewport">
       <div id="studio-canvas"></div>
+      <div class="studio-toolbar" role="toolbar" aria-label="Building tools">
+        <button id="tool-select" class="active" title="Select">↖ Select</button>
+        <button id="tool-move" title="Move">✥ Move</button>
+        <button id="tool-rotate" title="Rotate">⟳ Rotate</button>
+        <button id="tool-scale" title="Scale">□ Scale</button>
+        <span class="toolbar-divider"></span>
+        <button id="duplicate-part" title="Duplicate selected part">Duplicate</button>
+        <button id="undo-action" title="Undo">↶</button>
+        <button id="redo-action" title="Redo">↷</button>
+        <button id="open-scripts" title="Open JavaScript editor">JS Script</button>
+        <button id="playtest-world" title="Playtest world">▶ Play</button>
+      </div>
       <div class="viewport-label">3D EDITOR <span>DRAG TO ORBIT · SCROLL TO ZOOM</span></div>
       <div class="viewport-actions"><button id="frame-world">◎ Frame</button><button id="refresh-world">↻ Sync</button></div>
     </section>
@@ -49,6 +61,14 @@
       <p class="token-warning">Your token is kept only in this browser tab. Never share it or put it in public code.</p>
     </aside>
   </main>
+  <section id="script-dock" class="script-dock" hidden>
+    <header><strong>JavaScript Editor</strong><div><button id="run-script">▶ Run</button><button id="stop-script">■ Stop</button><button id="close-scripts">✕</button></div></header>
+    <div class="script-help">Use <code>api.createPart(name, x, y, z)</code>, <code>api.setColor(name, "#ff8844")</code>, <code>api.movePart(name, x, y, z)</code> and <code>console.log()</code>.</div>
+    <textarea id="script-source" spellcheck="false" autocapitalize="off" autocomplete="off">const block = api.createPart("My JavaScript Part", 0, 2, 0);
+api.setColor("My JavaScript Part", "#ff8844");
+console.log("Hello from BLOCKVERSE Studio!");</textarea>
+    <pre id="script-output" aria-live="polite">Ready.</pre>
+  </section>
   <script type="module" src="/src/studio.js"></script>
 </body>
 </html>
