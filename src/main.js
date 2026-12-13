@@ -129,7 +129,7 @@ $('run-game-script').onclick=()=>{
   }
  };
  addEventListener('message',gameScriptHandler);
- frame.contentWindow.postMessage({type:'run',code},'*');
+ frame.addEventListener('load',()=>{if(gameScriptFrame===frame)frame.contentWindow.postMessage({type:'run',code},'*');},{once:true});
 };
 
 document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>selectExperience(b.dataset.play));
