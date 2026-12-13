@@ -85,3 +85,4 @@ const searchInput=$('game-search');
 const filterGames=()=>{const q=(searchInput?.value||'').trim().toLowerCase();let shown=0;document.querySelectorAll('.game-card').forEach(card=>{const match=(card.dataset.game||'').toLowerCase().includes(q);card.hidden=!match;if(match)shown++;});$('empty-search').hidden=shown!==0;};
 searchInput?.addEventListener('input',filterGames);
 addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();searchInput?.focus();}});
+\nimport './account.js';\n
