@@ -43,7 +43,7 @@ new ResizeObserver(resize).observe($('game-canvas'));resize();
 function makeRemote(id){const g=avatar.clone(true);g.traverse(o=>{if(o.isMesh)o.material=o.material.clone();});scene.add(g);remotePlayers.set(id,g);return g;}
 let room=null,playerId=null;
 async function connectMultiplayer(){
- const endpoint=import.meta.env.VITE_MULTIPLAYER_URL;
+ const endpoint=import.meta.env.VITE_MULTIPLAYER_URL || 'wss://blockverse-multiplayer-t2xz.onrender.com';
  if(!endpoint){$('server-status').innerHTML='<i></i> Local demo · server not connected';$('connection-label').textContent='LOCAL DEMO';return;}
  try{
   const client=new Client(endpoint);room=await client.joinOrCreate('world',{nickname:'Guest'});playerId=room.sessionId;
