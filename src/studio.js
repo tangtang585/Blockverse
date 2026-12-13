@@ -30,6 +30,23 @@ async function syncWorld(){if(syncing)return;syncing=true;try{const data=await a
 async function saveWorld(){try{const data=await api('/api/studio/world',{method:'POST',body:JSON.stringify(world)});world={...data,gui:Array.isArray(data.gui)?data.gui:[]};changed=false;rebuild();setStatus('Saved · shared Studio world',true);}catch(e){setStatus(e.message);}}
 $('connect-server').onclick=async()=>{token=$('mcp-token').value.trim();if(!token){setStatus('Paste your access token');return;}sessionStorage.setItem(tokenKey,token);await syncWorld();};
 $('save-world').onclick=saveWorld;$('refresh-world').onclick=syncWorld;
+
+$('publish-world').onclick=async()=>{
+ const name=prompt('Choose a public game name:',world.name||'My BLOCKVERSE Game');
+ if(name===null)return;
+ const cleanName=name.trim().slice(0,60);
+ if(!cleanName){setStatus('Enter a game name before publishing');return;}
+ const description=(prompt('Add a short game description (optional):','Made in BLOCKVERSE Studio')||'').trim().slice(0,180);
+ const button=$('publish-world');button.disabled=true;button.textContent='Publishing…';
+ try{
+  const result=await api('/api/studio/publish',{method:'POST',body:JSON.stringify({name:cleanName,description,world})});
+  world.name=cleanName;changed=false;
+  setStatus('Published · Game ID '+result.game.id,true);
+  alert('Your game is public!\\nGame ID: '+result.game.id+'\\nOpen BLOCKVERSE Discover to find it.');
+ }catch(e){setStatus('Publish failed: '+e.message);}
+ finally{button.disabled=false;button.textContent='↗ Publish';}
+};
+
 $('add-block').onclick=()=>{pushHistory();const p={id:crypto.randomUUID(),name:'Block '+(world.parts.length+1),shape:'box',position:{x:0,y:1,z:0},size:{x:2,y:2,z:2},color:'#7d83ee'};world.parts.push(p);selectedId=p.id;changed=true;rebuild();saveWorld();};
 $('add-platform').onclick=()=>{pushHistory();const p={id:crypto.randomUUID(),name:'Platform',shape:'box',position:{x:0,y:.25,z:0},size:{x:8,y:.5,z:8},color:'#69b994'};world.parts.push(p);selectedId=p.id;changed=true;rebuild();saveWorld();};
 function addShape(shape){pushHistory();const p={id:crypto.randomUUID(),name:shape[0].toUpperCase()+shape.slice(1)+' '+(world.parts.length+1),shape,position:{x:0,y:1,z:0},size:{x:2,y:2,z:2},color:'#70a7ed'};world.parts.push(p);selectedId=p.id;changed=true;rebuild();saveWorld();}
