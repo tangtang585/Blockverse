@@ -33,9 +33,37 @@ $('delete-part').onclick=()=>{world.parts=world.parts.filter(p=>p.id!==selectedI
 $('frame-world').onclick=()=>{angle=.65;elevation=.55;zoom=22;};
 $('copy-endpoint').onclick=async()=>{try{await navigator.clipboard.writeText($('mcp-endpoint').textContent);setStatus('MCP endpoint copied',true);}catch{setStatus('Copy not available in this browser');}};
 const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2();
-renderer.domElement.addEventListener('pointerdown',e=>{drag=true;lastX=e.clientX;lastY=e.clientY;renderer.domElement.setPointerCapture(e.pointerId);});
-renderer.domElement.addEventListener('pointermove',e=>{if(!drag)return;angle-=(e.clientX-lastX)*.006;elevation=Math.max(.12,Math.min(1.25,elevation+(e.clientY-lastY)*.004));lastX=e.clientX;lastY=e.clientY;});
-renderer.domElement.addEventListener('pointerup',e=>{if(Math.hypot(e.clientX-lastX,e.clientY-lastY)<4){const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects([...meshes.values()]);selectPart(hits[0]?.object.userData.partId||null);}drag=false;});
+let startX=0,startY=0,moved=false;
+const activeTouches=new Map();
+renderer.domElement.style.touchAction='none';
+renderer.domElement.addEventListener('pointerdown',e=>{
+ drag=true;moved=false;startX=lastX=e.clientX;startY=lastY=e.clientY;
+ activeTouches.set(e.pointerId,{x:e.clientX,y:e.clientY});
+ try{renderer.domElement.setPointerCapture(e.pointerId);}catch{}
+});
+renderer.domElement.addEventListener('pointermove',e=>{
+ if(!drag)return;
+ const dx=e.clientX-lastX,dy=e.clientY-lastY;
+ if(Math.hypot(e.clientX-startX,e.clientY-startY)>6)moved=true;
+ angle-=dx*.006;elevation=Math.max(.12,Math.min(1.25,elevation+dy*.004));
+ lastX=e.clientX;lastY=e.clientY;
+});
+function finishPointer(e){
+ activeTouches.delete(e.pointerId);
+ if(!moved&&Math.hypot(e.clientX-startX,e.clientY-startY)<6){
+  const r=renderer.domElement.getBoundingClientRect();
+  pointer.x=((e.clientX-r.left)/r.width)*2-1;
+  pointer.y=-((e.clientY-r.top)/r.height)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+  const hits=raycaster.intersectObjects([...meshes.values()]);
+  selectPart(hits[0]?.object.userData.partId||null);
+ }
+ drag=false;
+}
+renderer.domElement.addEventListener('pointerup',finishPointer);
+renderer.domElement.addEventListener('pointercancel',()=>{drag=false;activeTouches.clear();});
+renderer.domElement.addEventListener('lostpointercapture',()=>{drag=false;});
+renderer.domElement.addEventListener('contextmenu',e=>e.preventDefault());
 renderer.domElement.addEventListener('wheel',e=>{zoom=Math.max(6,Math.min(70,zoom+e.deltaY*.025));},{passive:true});
 function resize(){const el=$('studio-canvas');if(!el.clientWidth||!el.clientHeight)return;camera.aspect=el.clientWidth/el.clientHeight;camera.updateProjectionMatrix();renderer.setSize(el.clientWidth,el.clientHeight,false);}new ResizeObserver(resize).observe($('studio-canvas'));resize();
 function animate(){requestAnimationFrame(animate);camera.position.set(Math.sin(angle)*zoom*Math.cos(elevation),zoom*Math.sin(elevation),Math.cos(angle)*zoom*Math.cos(elevation));camera.lookAt(0,0,0);renderer.render(scene,camera);}animate();
