@@ -1,2 +1,18 @@
 /* Account dialog */
 .account-overlay{position:fixed;inset:0;z-index:100;background:#111827a8;display:grid;place-items:center;padding:18px;backdrop-filter:blur(5px)}.account-overlay[hidden]{display:none}.account-dialog{position:relative;width:min(100%,410px);background:#fff;border-radius:14px;padding:28px;box-shadow:0 24px 80px #0004}.account-close{position:absolute;right:15px;top:12px;border:0;background:transparent;color:#6b7280;font-size:27px;cursor:pointer}.account-brand{display:flex;align-items:center;gap:9px;font:800 16px 'Space Grotesk';margin-bottom:25px}.account-dialog h2{font:700 25px 'Space Grotesk';margin:0 0 7px}.account-description{font-size:12px;color:#7d8490;line-height:1.5;margin:0 0 20px}.account-tabs{display:grid;grid-template-columns:1fr 1fr;border-bottom:1px solid #e7e9ed;margin-bottom:18px}.account-tabs button{border:0;background:none;padding:12px 8px;color:#858b95;font:700 12px 'DM Sans';cursor:pointer;border-bottom:2px solid transparent}.account-tabs button.active{color:#3159db;border-color:#3159db}.account-dialog form{display:grid;gap:14px}.account-dialog form label{display:grid;gap:7px;font-size:11px;font-weight:700;color:#454b55}.account-dialog form input{width:100%;height:43px;border:1px solid #dfe3e9;border-radius:7px;padding:0 12px;font:12px 'DM Sans';outline:none}.account-dialog form input:focus{border-color:#5575ed;box-shadow:0 0 0 3px #335fff18}.account-submit,.account-logout{height:43px;border:0;border-radius:7px;background:#335fff;color:#fff;font:800 12px 'DM Sans';cursor:pointer;margin-top:4px}.account-logout{width:100%;background:#f0f2f5;color:#343a44}.account-message{min-height:18px;color:#345bdc;font-size:11px;line-height:1.5}.account-privacy{font-size:9px;color:#9aa0a9;margin:10px 0 0}@media(max-width:420px){.account-dialog{padding:23px 19px}}
+
+/* BLOCKVERSE wallet and avatar rig selector */
+.wallet-panel{margin:18px 0 0;padding:15px;background:#fff;border:1px solid #e3e6ec;border-radius:11px;display:grid;gap:13px}
+.wallet-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.wallet-top>div{display:grid;gap:4px}.wallet-top b,.rig-picker>b{font:700 12px 'Space Grotesk'}.wallet-top small{font-size:10px;color:#858d99}
+.wallet-top button,.wallet-convert button,.rig-picker button{border:1px solid #dce2ed;background:#f4f6fb;color:#33415a;border-radius:7px;padding:8px 12px;font:700 10px 'DM Sans';cursor:pointer;min-height:34px}
+.wallet-balances{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.wallet-balances>div{padding:12px;border-radius:8px;background:#f3f5ff;display:grid;gap:5px}
+.wallet-balances span{font-size:9px;font-weight:800;letter-spacing:.6px;color:#596b9c}
+.wallet-balances strong{font:700 20px 'Space Grotesk';color:#26375c}
+.wallet-convert{display:grid;gap:7px}.wallet-convert label{font-size:10px;font-weight:700;color:#555e6c}
+.wallet-convert>div{display:flex;gap:7px}.wallet-convert input{min-width:0;flex:1;border:1px solid #dce2ed;border-radius:7px;padding:8px 10px;font:12px 'DM Sans'}
+.wallet-convert button{background:#335fff;color:white;border-color:#335fff}.wallet-convert button:disabled{opacity:.45}
+#wallet-message{font-size:10px;color:#858d99;min-height:14px}
+.rig-picker{display:flex;align-items:center;justify-content:space-between;gap:10px}.rig-picker>div{display:flex;gap:6px}.rig-picker button.active{background:#e9edff;color:#3159db;border-color:#aebeff}.rig-picker button:disabled{opacity:.45}
+@media(max-width:600px){.wallet-panel{padding:12px}.wallet-balances strong{font-size:18px}.rig-picker{align-items:flex-start;flex-direction:column}}
