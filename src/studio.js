@@ -40,7 +40,7 @@ $('frame-world').onclick=()=>{angle=.65;elevation=.55;zoom=22;};
 $('copy-endpoint').onclick=async()=>{try{await navigator.clipboard.writeText($('mcp-endpoint').textContent);setStatus('MCP endpoint copied',true);}catch{setStatus('Copy not available in this browser');}};
 
 /* Studio editing tools, history, playtest and isolated JavaScript runner */
-let undoStack=[],redoStack=[],playtest=false,scriptFrame=null,scriptMessageHandler=null;
+let undoStack=[],redoStack=[],playtest=false,scriptFrame=null,scriptMessageHandler=null,luaWorker=null,scriptLanguage='javascript';
 function pushHistory(){undoStack.push(JSON.stringify(world));if(undoStack.length>60)undoStack.shift();redoStack=[];updateHistoryButtons();}
 function updateHistoryButtons(){$('undo-action').disabled=!undoStack.length;$('redo-action').disabled=!redoStack.length;}
 function restoreSnapshot(stack,other){if(!stack.length)return;other.push(JSON.stringify(world));world=JSON.parse(stack.pop());selectedId=null;changed=true;rebuild();updateHistoryButtons();}
@@ -51,12 +51,25 @@ function setTool(mode){currentTool=mode;document.querySelectorAll('.studio-toolb
 $('tool-select').onclick=()=>setTool('select');$('tool-move').onclick=()=>setTool('move');$('tool-rotate').onclick=()=>setTool('rotate');$('tool-scale').onclick=()=>setTool('scale');
 $('playtest-world').onclick=()=>{playtest=!playtest;$('playtest-world').textContent=playtest?'■ Stop test':'▶ Play';setStatus(playtest?'Playtest mode · editing paused':'Edit mode',true);$('studio-canvas').classList.toggle('playtesting',playtest);transform.enabled=!playtest;};
 $('open-scripts').onclick=()=>{$('script-dock').hidden=false;};
+$('script-language').onchange=()=>{scriptLanguage=$('script-language').value;$('script-source').value=scriptLanguage==='lua'?'local block = api.createPart("My Lua Part", 0, 2, 0)\napi.setColor("My Lua Part", "#ff8844")\nprint("Hello from BLOCKVERSE Studio!")':'const block = api.createPart("My JavaScript Part", 0, 2, 0);\napi.setColor("My JavaScript Part", "#ff8844");\nconsole.log("Hello from BLOCKVERSE Studio!");';$('script-help').textContent=scriptLanguage==='lua'?'Lua sandbox API: api.createPart(name, x, y, z), api.setColor(name, "#ff8844"), api.movePart(name, x, y, z), and print().':'Use api.createPart(name, x, y, z), api.setColor(name, "#ff8844"), api.movePart(name, x, y, z) and console.log().';};
 $('close-scripts').onclick=()=>{$('script-dock').hidden=true;};
-function stopScript(){if(scriptMessageHandler){window.removeEventListener('message',scriptMessageHandler);scriptMessageHandler=null;}if(scriptFrame){scriptFrame.remove();scriptFrame=null;}$('script-output').textContent+='\nScript stopped.';}
+$('open-marketplace').onclick=()=>{$('marketplace-dock').hidden=false;};
+$('close-marketplace').onclick=()=>{$('marketplace-dock').hidden=true;};
+function updateCreatorStoreLink(){const category=$('market-category').value;const q=$('market-query').value.trim();const url='https://create.roblox.com/store/'+encodeURIComponent(category)+(q?'?keyword='+encodeURIComponent(q):'');$('creator-store-link').href=url;return url;}
+$('market-category').onchange=updateCreatorStoreLink;$('market-query').oninput=updateCreatorStoreLink;
+$('market-search').onclick=()=>window.open(updateCreatorStoreLink(),'_blank','noopener,noreferrer');
+function stopScript(){if(scriptMessageHandler){window.removeEventListener('message',scriptMessageHandler);scriptMessageHandler=null;}if(scriptFrame){scriptFrame.remove();scriptFrame=null;}if(luaWorker){luaWorker.terminate();luaWorker=null;}$('script-output').textContent+='\nScript stopped.';}
 $('stop-script').onclick=stopScript;
 $('run-script').onclick=()=>{
  stopScript();
- const output=$('script-output');output.textContent='Running JavaScript…';
+ const output=$('script-output');
+ if(scriptLanguage==='lua'){
+  output.textContent='Running Lua in an isolated worker…';
+  luaWorker=new Worker(new URL('./lua-worker.js',import.meta.url),{type:'module'});
+  luaWorker.onmessage=e=>{const d=e.data||{};if(d.type==='log')output.textContent+='\n'+d.text;if(d.type==='error')output.textContent+='\nERROR: '+d.message;if(d.type==='create'||d.type==='color'||d.type==='move'){if(d.type==='create'){pushHistory();world.parts.push({id:crypto.randomUUID(),name:d.name||'Lua Part',shape:'box',position:{x:d.x,y:d.y,z:d.z},size:{x:2,y:2,z:2},color:'#70e8dc'});}else{const p=world.parts.find(x=>x.name===d.name);if(p){pushHistory();if(d.type==='color'&&/^#[0-9a-f]{6}$/i.test(d.color))p.color=d.color;if(d.type==='move')p.position={x:d.x,y:d.y,z:d.z};}}changed=true;rebuild();}};
+  luaWorker.postMessage({code:$('script-source').value});return;
+ }
+ output.textContent='Running JavaScript…';
  const frame=document.createElement('iframe');frame.hidden=true;frame.setAttribute('sandbox','allow-scripts');
  frame.srcdoc='<!doctype html><meta charset="utf-8"><script>let stopped=false;addEventListener("message",async e=>{if(e.data?.type!=="run")return;const out=(...a)=>parent.postMessage({type:"log",items:a.map(x=>{try{return typeof x==="string"?x:JSON.stringify(x)}catch{return String(x)}})},"*");const api={createPart:(name,x=0,y=1,z=0)=>parent.postMessage({type:"create",name:String(name).slice(0,40),x:Number(x)||0,y:Number(y)||0,z:Number(z)||0},"*"),setColor:(name,color)=>parent.postMessage({type:"color",name:String(name),color:String(color)},"*"),movePart:(name,x,y,z)=>parent.postMessage({type:"move",name:String(name),x:Number(x)||0,y:Number(y)||0,z:Number(z)||0},"*")};try{new Function("api","console",e.data.code)(api,{log:out,warn:out,error:out});}catch(err){parent.postMessage({type:"error",message:String(err)},"*");}});<\/script>';
  document.body.appendChild(frame);scriptFrame=frame;
