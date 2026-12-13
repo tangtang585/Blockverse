@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#090d18"><title>BLOCKVERSE Studio</title>
+</head>
+<body class="studio-body">
+  <header class="studio-topbar">
+    <a class="studio-brand" href="/"><span class="studio-mark">B</span> BLOCKVERSE <b>STUDIO</b></a>
+    <div class="studio-top-actions"><span id="studio-status">● Offline</span><button id="save-world" class="studio-primary">Save world</button><a href="/" class="studio-back">← Back to Blockverse</a></div>
+  </header>
+  <main class="studio-layout">
+    <aside class="studio-sidebar">
+      <div class="studio-panel-title">TOOLBOX</div>
+      <button id="add-block" class="studio-tool">＋ Add block</button>
+      <button id="add-platform" class="studio-tool">▰ Add platform</button>
+      <div class="studio-panel-title explorer-title">EXPLORER <span id="part-count">0</span></div>
+      <div id="part-list" class="part-list"><p class="empty-note">Connect to load your world.</p></div>
+      <div class="studio-help">Changes are shared with connected MCP clients after saving. Keep your access token private.</div>
+    </aside>
+    <section class="studio-viewport">
+      <div id="studio-canvas"></div>
+      <div class="viewport-label">3D EDITOR <span>DRAG TO ORBIT · SCROLL TO ZOOM</span></div>
+      <div class="viewport-actions"><button id="frame-world">◎ Frame</button><button id="refresh-world">↻ Sync</button></div>
+    </section>
+    <aside class="studio-inspector">
+      <div class="studio-panel-title">PROPERTIES</div>
+      <div id="no-selection" class="empty-note">Select a part in the Explorer.</div>
+      <form id="properties-form" hidden>
+        <label>Name<input id="prop-name" maxlength="40"></label>
+        <div class="property-grid">
+          <label>Position X<input id="prop-x" type="number" step=".5"></label>
+          <label>Position Y<input id="prop-y" type="number" step=".5"></label>
+          <label>Position Z<input id="prop-z" type="number" step=".5"></label>
+          <label>Size X<input id="prop-sx" type="number" min=".2" max="20" step=".2"></label>
+          <label>Size Y<input id="prop-sy" type="number" min=".2" max="20" step=".2"></label>
+          <label>Size Z<input id="prop-sz" type="number" min=".2" max="20" step=".2"></label>
+        </div>
+        <label>Color<input id="prop-color" type="color"></label>
+        <button class="studio-primary full-width" type="submit">Apply properties</button>
+        <button id="delete-part" class="studio-danger full-width" type="button">Delete part</button>
+      </form>
+      <div class="studio-divider"></div>
+      <div class="studio-panel-title">MCP CONNECTION</div>
+      <p class="mcp-description">Connect an MCP client to let an AI agent inspect and edit this world with approved Studio tools.</p>
+      <label class="token-label">Render access token<input id="mcp-token" type="password" autocomplete="off" placeholder="Paste MCP_API_TOKEN"></label>
+      <button id="connect-server" class="studio-tool">Connect to server</button>
+      <div class="mcp-endpoint"><small>MCP endpoint</small><code id="mcp-endpoint">https://YOUR-RENDER-SERVICE.onrender.com/mcp</code><button id="copy-endpoint" type="button">Copy</button></div>
+      <p class="token-warning">Your token is kept only in this browser tab. Never share it or put it in public code.</p>
+    </aside>
+  </main>
+  <script type="module" src="/src/studio.js"></script>
+</body>
+</html>
