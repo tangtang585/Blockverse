@@ -75,8 +75,6 @@ document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>{toast(b.datas
 $('reset-player').onclick=()=>{avatar.position.set(0,0,0);yaw=0;pitch=.22;toast('Avatar reset!');};
 $('fullscreen').onclick=()=>{const el=$('.game-stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
 $('refresh-games').onclick=()=>toast('You are viewing the latest featured experiences.');
-$('studio-button').onclick=()=>{location.href='/studio.html';};
-$('profile-button').onclick=()=>toast('Guest profile — account sign-in is coming in a future update.');
 $('safety-link').onclick=(e)=>{e.preventDefault();toast('Community safety tools will be available as accounts and multiplayer launch.');};
 
 $('mobile-menu')?.addEventListener('click',()=>{$('sidebar')?.classList.toggle('open');});
@@ -85,4 +83,4 @@ const searchInput=$('game-search');
 const filterGames=()=>{const q=(searchInput?.value||'').trim().toLowerCase();let shown=0;document.querySelectorAll('.game-card').forEach(card=>{const match=(card.dataset.game||'').toLowerCase().includes(q);card.hidden=!match;if(match)shown++;});$('empty-search').hidden=shown!==0;};
 searchInput?.addEventListener('input',filterGames);
 addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();searchInput?.focus();}});
-\nimport './account.js';\n
+import './account.js';
