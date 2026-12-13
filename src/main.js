@@ -172,3 +172,4 @@ const filterGames=()=>{const q=(searchInput?.value||'').trim().toLowerCase();let
 searchInput?.addEventListener('input',filterGames);
 addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();searchInput?.focus();}});
 import './account.js';
+import './wallet.js';
