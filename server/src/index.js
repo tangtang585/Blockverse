@@ -29,6 +29,16 @@ class WorldRoom extends Room {
 
 const studioWorld = { name:'Untitled World', parts:[], gui:[], updatedAt:new Date().toISOString() };
 const publishedGames = new Map();
+const supabaseUrl=(process.env.SUPABASE_URL||'').replace(/\/$/,'');
+const supabaseServiceKey=process.env.SUPABASE_SERVICE_ROLE_KEY||'';
+const hasPersistentGameStore=!!(supabaseUrl&&supabaseServiceKey);
+async function databaseRequest(path,options={}){
+  if(!hasPersistentGameStore)throw new Error('Permanent publishing needs SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY on Render.');
+  const response=await fetch(supabaseUrl+'/rest/v1/'+path,{...options,headers:{apikey:supabaseServiceKey,Authorization:'Bearer '+supabaseServiceKey,'Content-Type':'application/json',Prefer:'return=representation',...(options.headers||{})}});
+  const body=await response.text();
+  if(!response.ok)throw new Error('Database request failed ('+response.status+'): '+body.slice(0,240));
+  return body?JSON.parse(body):[];
+}
 const clamp = (n,min,max) => Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):0));
 function cleanPart(input, existing={}) {
   const source={...existing,...(input||{})};
@@ -130,11 +140,18 @@ async function handleHttp(req,res){
   if(url.pathname==='/health'&&req.method==='GET')return sendJson(res,200,{ok:true,service:'blockverse-multiplayer',mcp:'/mcp'});
 
   if(url.pathname==='/api/games'&&req.method==='GET'){
-    return sendJson(res,200,{games:[...publishedGames.values()].map(({world,...game})=>game)});
+    try{
+      const rows=await databaseRequest('published_games?select=id,name,description,created_at&order=created_at.desc');
+      return sendJson(res,200,{games:rows.map(g=>({id:g.id,name:g.name,description:g.description,createdAt:g.created_at}))});
+    }catch(e){console.error(e);return sendJson(res,503,{error:e.message});}
   }
   if(url.pathname.startsWith('/api/games/')&&req.method==='GET'){
-    const game=publishedGames.get(url.pathname.split('/').pop());
-    return game?sendJson(res,200,game):sendJson(res,404,{error:'Game not found'});
+    try{
+      const id=decodeURIComponent(url.pathname.split('/').pop());
+      const rows=await databaseRequest('published_games?select=id,name,description,created_at,world&id=eq.'+encodeURIComponent(id)+'&limit=1');
+      if(!rows.length)return sendJson(res,404,{error:'Game not found'});
+      const g=rows[0];return sendJson(res,200,{id:g.id,name:g.name,description:g.description,createdAt:g.created_at,world:g.world});
+    }catch(e){console.error(e);return sendJson(res,503,{error:e.message});}
   }
   if(url.pathname==='/api/studio/publish'&&req.method==='POST'){
     if(!authorized(req))return sendJson(res,mcpToken?401:503,{error:mcpToken?'Unauthorized':'MCP_API_TOKEN is not configured on Render.'});
@@ -143,11 +160,11 @@ async function handleHttp(req,res){
       const name=typeof body.name==='string'?body.name.trim().slice(0,60):'';
       if(!name)return sendJson(res,400,{error:'A game name is required.'});
       const clean=cleanWorld(body.world||{});
-      const id='BV-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase();
-      const game={id,name,description:typeof body.description==='string'?body.description.slice(0,180):'',createdAt:new Date().toISOString(),world:JSON.parse(JSON.stringify(clean))};
-      publishedGames.set(id,game);
-      return sendJson(res,201,{game:{id,name,description:game.description,createdAt:game.createdAt}});
-    }catch(e){return sendJson(res,400,{error:e.message});}
+      const game={id:'BV-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase(),name,description:typeof body.description==='string'?body.description.slice(0,180):'',world:JSON.parse(JSON.stringify(clean))};
+      const rows=await databaseRequest('published_games',{method:'POST',body:JSON.stringify(game)});
+      const saved=rows[0];
+      return sendJson(res,201,{game:{id:saved.id,name:saved.name,description:saved.description,createdAt:saved.created_at}});
+    }catch(e){console.error(e);return sendJson(res,503,{error:e.message});}
   }
   if(url.pathname==='/api/studio/world'){
     if(!authorized(req))return sendJson(res,mcpToken?401:503,{error:mcpToken?'Unauthorized':'MCP_API_TOKEN is not configured on Render.'});
