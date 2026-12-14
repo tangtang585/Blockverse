@@ -58,3 +58,16 @@ In the Vercel project settings, add these environment variables for the environm
 - `VITE_SUPABASE_ANON_KEY`: your Supabase publishable/anon key
 
 Then redeploy. In Supabase Authentication settings, add your BLOCKVERSE Vercel site URL to the allowed redirect URLs. Never put a Supabase service-role key in Vercel client-side variables or browser code. Until both public settings are configured, the account dialog will explain that setup is incomplete.
+
+
+## Permanent public game publishing
+
+Published games are stored in Supabase instead of server memory, so they survive Render restarts and redeploys.
+
+1. In the Supabase SQL Editor, run `supabase/published_games.sql` from this repository.
+2. In the Render service for `blockverse-multiplayer`, add these private environment variables:
+   - `SUPABASE_URL`: the same Supabase project URL used by the website.
+   - `SUPABASE_SERVICE_ROLE_KEY`: the Supabase service-role/secret key. Keep this only on Render; never add it to Vercel or browser code.
+3. Redeploy the Render service. Publishing and public game discovery use the database after it restarts.
+
+The public API only exposes published game records. The service-role key is used server-side and is never returned to browsers.
