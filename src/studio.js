@@ -39,7 +39,9 @@ $('publish-world').onclick=async()=>{
  const description=(prompt('Add a short game description (optional):','Made in BLOCKVERSE Studio')||'').trim().slice(0,180);
  const button=$('publish-world');button.disabled=true;button.textContent='Publishing…';
  try{
-  const result=await api('/api/studio/publish',{method:'POST',body:JSON.stringify({name:cleanName,description,world})});
+  const response=await fetch(SERVER_ORIGIN+'/api/studio/publish',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name:cleanName,description,world})});
+  const result=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(result.error||'Publish request failed ('+response.status+')');
   world.name=cleanName;changed=false;
   setStatus('Published · Game ID '+result.game.id,true);
   alert('Your game is public!\\nGame ID: '+result.game.id+'\\nOpen BLOCKVERSE Discover to find it.');
