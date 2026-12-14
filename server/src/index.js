@@ -116,6 +116,7 @@ function makeMcpServer(){
 }
 
 const sessions=new Map();
+const publishAttempts=new Map();
 const mcpToken=process.env.MCP_API_TOKEN||'';
 function authorized(req){
   const header=req.headers.authorization||'';
@@ -154,7 +155,11 @@ async function handleHttp(req,res){
     }catch(e){console.error(e);return sendJson(res,503,{error:e.message});}
   }
   if(url.pathname==='/api/studio/publish'&&req.method==='POST'){
-    if(!authorized(req))return sendJson(res,mcpToken?401:503,{error:mcpToken?'Unauthorized':'MCP_API_TOKEN is not configured on Render.'});
+    const now=Date.now();
+    const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'unknown').toString().split(',')[0].trim();
+    const recent=(publishAttempts.get(ip)||[]).filter(t=>now-t<60*60*1000);
+    if(recent.length>=10)return sendJson(res,429,{error:'Publish limit reached. Try again later.'});
+    recent.push(now);publishAttempts.set(ip,recent);
     try{
       const body=await readBody(req);
       const name=typeof body.name==='string'?body.name.trim().slice(0,60):'';
