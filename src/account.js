@@ -7,7 +7,7 @@ const supabase = url && anon ? createClient(url, anon) : null;
 const apiBase=(import.meta.env.VITE_MULTIPLAYER_URL||'wss://blockverse-multiplayer-t2xz.onrender.com').replace('wss://','https://').replace('ws://','http://');
 let mode='login',currentUser=null;
 function message(text,error=false){const el=$('account-message');el.textContent=text;el.style.color=error?'#c03945':'#345bdc';}
-function setMode(next){mode=next;$('login-tab').classList.toggle('active',mode==='login');$('signup-tab').classList.toggle('active',mode==='signup');$('account-title').textContent=mode==='login'?'Welcome back':'Create your account';$('account-description').textContent=mode==='login'?'Log in with your Blockverse username or email.':'Choose a username, add your email, and create your Blockverse password.';$('account-identifier-label').hidden=mode==='signup';$('account-username-label').hidden=mode==='login';$('account-email-label').hidden=mode==='login';$('account-submit').textContent=mode==='login'?'Log in':'Create account';$('account-password').autocomplete=mode==='login'?'current-password':'new-password';$('account-identifier').required=mode==='login';$('account-username').required=mode==='signup';$('account-email').required=mode==='signup';message('');}
+function setMode(next){mode=next;$('login-tab').classList.toggle('active',mode==='login');$('signup-tab').classList.toggle('active',mode==='signup');$('account-title').textContent=mode==='login'?'Welcome back':'Create your account';$('account-description').textContent=mode==='login'?'Log in with your Blockverse username or email.':'Choose a username, add your email, and create your Blockverse password.';$('account-identifier-label').hidden=mode==='signup';$('account-username-label').hidden=mode==='login';$('account-email-label').hidden=mode==='login';$('roblox-login-button').hidden=mode!=='login'||!!currentUser;$('account-submit').textContent=mode==='login'?'Log in':'Create account';$('account-password').autocomplete=mode==='login'?'current-password':'new-password';$('account-identifier').required=mode==='login';$('account-username').required=mode==='signup';$('account-email').required=mode==='signup';message('');}
 function ensureRobloxPanel(){
  let panel=$('roblox-link-panel');if(panel)return panel;
  const dialog=document.querySelector('.account-dialog');if(!dialog)return null;
@@ -64,13 +64,23 @@ function paintUser(user){
  $('nav-account-label').textContent=user?username:'Log in';$('nav-avatar').textContent=initial;$('welcome-avatar').textContent=initial;
  $('welcome-account').textContent=user?'Welcome, '+username+'!':'Welcome to BLOCKVERSE!';
  $('welcome-subaccount').textContent=user?'Your account is ready. Let’s play.':'Log in to save your favorites and creations.';
- $('account-logout').hidden=!user;$('account-form').hidden=!!user;$('account-tabs').hidden=!!user;
+ $('account-logout').hidden=!user;$('account-form').hidden=!!user;$('account-tabs').hidden=!!user;$('roblox-login-button').hidden=!!user||mode!=='login';
  $('account-title').textContent=user?'You’re logged in':'Welcome back';
  $('account-description').textContent=user?'Signed in as @'+username:'Log in to play with your friends and keep your worlds.';
  const panel=ensureRobloxPanel();if(panel){panel.hidden=!user;if(user)refreshRobloxLink();}
 }
 function openAccount(){$('account-overlay').hidden=false;message('');if(!supabase)message('Account setup is not finished yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.',true);else if(currentUser)refreshRobloxLink();}
 function closeAccount(){$('account-overlay').hidden=true;}
+async function startRobloxLogin(){
+ const button=$('roblox-login-button');button.disabled=true;button.textContent='Opening Roblox…';
+ try{
+  const response=await fetch(apiBase+'/api/roblox/oauth/start',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({flow:'login'})});
+  const data=await response.json().catch(()=>({}));if(!response.ok)throw new Error(data.error||'Roblox sign-in is not ready yet.');
+  if(!data.authorizationUrl)throw new Error('The server did not return a Roblox authorization URL.');
+  window.location.assign(data.authorizationUrl);
+ }catch(error){message(error.message||'Could not start Roblox sign-in.',true);button.disabled=false;button.textContent='Continue with Roblox';}
+}
+$('roblox-login-button')?.addEventListener('click',startRobloxLogin);
 $('profile-button')?.addEventListener('click',openAccount);$('account-close')?.addEventListener('click',closeAccount);
 $('account-overlay')?.addEventListener('click',e=>{if(e.target===$('account-overlay'))closeAccount();});
 $('login-tab')?.addEventListener('click',()=>setMode('login'));$('signup-tab')?.addEventListener('click',()=>setMode('signup'));
