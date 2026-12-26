@@ -264,5 +264,68 @@ const searchInput=$('game-search');
 searchInput?.addEventListener('input',applyGameFilters);
 applyGameFilters();
 addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();searchInput?.focus();}});
+
+/* Roblox Marketplace: public catalog discovery only; Roblox handles all transactions. */
+let marketType='avatar',marketCursor=null,marketLastKeyword='',marketBusy=false;
+const marketBlockedTerms=/\\b(gun|guns|firearm|weapon|weapons|ammo|ammunition|knife|knives|sword|swords|explosive|explosives|bomb|bombs|grenade|grenades|taser|pepper\\s*spray)\\b/i;
+function setMarketCategories(){
+ const select=$('market-category');if(!select)return;
+ const categories=marketType==='avatar'?
+  [['11','Accessories'],['3','Clothing'],['4','Body parts'],['12','Avatar animations']]:
+  [['6','Models'],['7','Plugins'],['8','Decals'],['9','Audio'],['10','Meshes']];
+ select.replaceChildren(...categories.map(([value,label])=>{const o=document.createElement('option');o.value=value;o.textContent=label;return o;}));
+}
+function marketImage(item){
+ const id=String(item.id||'');if(!/^\\d+$/.test(id))return '';
+ return 'https://www.roblox.com/asset-thumbnail/image?assetId='+encodeURIComponent(id)+'&width=420&height=420&format=png';
+}
+function marketItemLink(item){
+ const id=String(item.id||'');if(!/^\\d+$/.test(id))return 'https://www.roblox.com/catalog';
+ return marketType==='avatar'?'https://www.roblox.com/catalog/'+id:'/store/asset/'+id;
+}
+function renderMarketItems(items,append=false){
+ const root=$('marketplace-results');if(!append)root.replaceChildren();
+ const safe=(items||[]).filter(item=>!marketBlockedTerms.test(String(item.name||'')+' '+String(item.description||'')));
+ if(!safe.length&&!append){const empty=document.createElement('div');empty.className='marketplace-empty';empty.textContent='No matching public items were returned. Try another search.';root.appendChild(empty);return;}
+ for(const item of safe){
+  const card=document.createElement('article');card.className='market-item';
+  const media=document.createElement('a');media.className='market-item-image';media.href=marketItemLink(item);media.target='_blank';media.rel='noopener noreferrer';
+  const image=marketImage(item);if(image){const img=document.createElement('img');img.src=image;img.alt='';img.loading='lazy';img.onerror=()=>{img.remove();};media.appendChild(img);}
+  const body=document.createElement('div');body.className='market-item-body';
+  const name=document.createElement('h3');name.textContent=String(item.name||'Untitled item').slice(0,100);
+  const creator=document.createElement('p');creator.textContent='By '+String(item.creatorName||item.creator||'Roblox creator').slice(0,60);
+  const price=document.createElement('span');price.className='market-item-price';price.textContent=item.price===0?'Free':Number.isFinite(Number(item.price))?'R$ '+Number(item.price).toLocaleString():'View on Roblox';
+  const link=document.createElement('a');link.className='market-item-link';link.href=marketItemLink(item);link.target='_blank';link.rel='noopener noreferrer';link.textContent=marketType==='avatar'?'View in Avatar Shop':'View in Creator Store';
+  body.append(name,creator,price,link);card.append(media,body);root.appendChild(card);
+ }
+}
+async function searchRobloxMarketplace(loadMore=false){
+ if(marketBusy)return;
+ const keyword=(loadMore?marketLastKeyword:$('market-search').value).trim();
+ if(marketBlockedTerms.test(keyword)){toast('That search is not available in Blockverse Marketplace.');return;}
+ if(!loadMore){marketCursor=null;marketLastKeyword=keyword;}
+ marketBusy=true;$('market-search-button').disabled=true;$('marketplace-status').textContent='Searching Roblox…';
+ try{
+  const params=new URLSearchParams({catalog:marketType,category:$('market-category').value,keyword,limit:'30'});
+  if(loadMore&&marketCursor)params.set('cursor',marketCursor);
+  const response=await fetch(publicApiBase+'/api/roblox/marketplace?'+params.toString());
+  const payload=await response.json();if(!response.ok)throw new Error(payload.error||'Roblox catalog is temporarily unavailable.');
+  renderMarketItems(payload.items||[],loadMore);
+  marketCursor=payload.nextPageCursor||null;
+  $('market-next').hidden=!marketCursor;
+  $('marketplace-status').textContent=(payload.items||[]).length+' results from Roblox '+(marketType==='avatar'?'Avatar Shop':'Creator Store')+'.';
+ }catch(error){if(!loadMore){$('marketplace-results').replaceChildren();const msg=document.createElement('div');msg.className='marketplace-empty';msg.textContent=error.message;$('marketplace-results').appendChild(msg);} $('marketplace-status').textContent='Catalog search unavailable.';}
+ finally{marketBusy=false;$('market-search-button').disabled=false;}
+}
+document.querySelectorAll('[data-market-type]').forEach(button=>button.addEventListener('click',()=>{
+ marketType=button.dataset.marketType;document.querySelectorAll('[data-market-type]').forEach(b=>b.classList.toggle('active',b===button));
+ setMarketCategories();searchRobloxMarketplace(false);
+}));
+$('market-search-button')?.addEventListener('click',()=>searchRobloxMarketplace(false));
+$('market-search')?.addEventListener('keydown',e=>{if(e.key==='Enter')searchRobloxMarketplace(false);});
+$('market-category')?.addEventListener('change',()=>searchRobloxMarketplace(false));
+$('market-next')?.addEventListener('click',()=>searchRobloxMarketplace(true));
+setMarketCategories();
+
 import './account.js';
 import './wallet.js';
