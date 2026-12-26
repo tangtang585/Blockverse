@@ -15,7 +15,7 @@
   </header>
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <div class="side-group"><small>DISCOVER</small><a class="side-link active" href="#discover"><span>⌂</span> Home</a><a class="side-link" href="#games"><span>◈</span> Discover</a><a class="side-link" href="#play"><span>▣</span> Continue playing</a></div>
+      <div class="side-group"><small>DISCOVER</small><a class="side-link active" href="#discover"><span>⌂</span> Home</a><a class="side-link" href="#games"><span>◈</span> Discover</a><a class="side-link" href="#marketplace"><span>▧</span> Marketplace</a><a class="side-link" href="#play"><span>▣</span> Continue playing</a></div>
       <div class="side-group"><small>YOUR SPACE</small><a class="side-link" href="#create"><span>✦</span> Studio</a><a class="side-link" href="#games"><span>☆</span> Favorites</a><a class="side-link" href="#games"><span>◷</span> Recently played</a></div>
       <div class="sidebar-bottom"><div class="sidebar-promo"><b>Make something awesome.</b><p>Build your own 3D world.</p><a href="/studio.html">Open Studio →</a></div><div class="sidebar-foot">BLOCKVERSE © 2026<br><a href="#safety" id="safety-link">Safety & Community</a></div></div>
     </aside>
@@ -29,6 +29,20 @@
           <article class="game-card" data-game="Neon Arena" data-game-id="BV-100003"><div class="game-thumb thumb-neon"><span class="thumb-label">ACTION</span><div class="arena-shape"></div></div><div class="game-info"><div><h3>Neon Arena</h3><p>Fast-paced team challenges</p></div><span class="players">SOON</span></div><div class="game-card-actions"><span class="game-id">ID: BV-100003</span><button class="card-play" data-play="Neon Arena">▶ Play</button></div></article>
         </div>
         <div class="empty-search" id="empty-search" hidden>No experiences match that search yet.</div>
+      </section>
+      <section class="section-block marketplace-section" id="marketplace">
+        <div class="section-heading"><div><p class="eyebrow">ROBLOX CATALOGS</p><h2>Roblox Marketplace</h2><p>Browse avatar items and creator assets. Purchases and downloads stay on Roblox.</p></div><span class="marketplace-source">Official Roblox catalog data</span></div>
+        <div class="marketplace-toolbar">
+          <div class="marketplace-tabs" role="group" aria-label="Marketplace type"><button type="button" class="market-tab active" data-market-type="avatar">Avatar Shop</button><button type="button" class="market-tab" data-market-type="creator">Creator Store</button></div>
+          <label class="market-search"><span>⌕</span><input id="market-search" type="search" maxlength="80" placeholder="Search items and assets"></label>
+          <select id="market-category" aria-label="Marketplace category">
+            <option value="11">Accessories</option><option value="3">Clothing</option><option value="4">Body parts</option><option value="12">Avatar animations</option>
+          </select>
+          <button type="button" class="filter-button" id="market-search-button">Search</button>
+        </div>
+        <div class="marketplace-results" id="marketplace-results" aria-live="polite"><div class="marketplace-empty">Choose a catalog and search to browse Roblox items.</div></div>
+        <div class="marketplace-footer"><span id="marketplace-status">Search Roblox's public catalog.</span><button type="button" class="filter-button" id="market-next" hidden>Load more</button></div>
+        <p class="marketplace-disclaimer">Blockverse is an independent discovery interface. Roblox handles item ownership, eligibility, pricing, downloads, and purchases. No Robux transactions happen here.</p>
       </section>
       <section class="section-block play-section" id="play"><div class="section-heading"><div><h2>Play Blockworld</h2><p>Jump into the live browser playground.</p></div><span class="server-badge" id="server-status"><i></i> Starting local world…</span></div>
         <div class="game-stage"><div id="game-canvas"></div><div class="stage-top"><span class="stage-chip">BLOCKWORLD / PUBLIC LOBBY</span><span class="stage-chip" id="connection-label">LOCAL DEMO</span></div><div class="stage-bottom"><div class="controls-hint"><b>W A S D</b> Move <b>SPACE</b> Jump <b>DRAG</b> Look</div><div class="stage-buttons"><button id="open-avatar-settings">Avatar: R6</button><button id="open-game-scripts">JS Scripts</button><button id="reset-player">↺ Reset</button><button id="fullscreen">⛶ Fullscreen</button></div></div><div class="mobile-controls"><div class="mobile-dpad"><button data-key="KeyW" aria-label="Move forward">▲</button><button data-key="KeyA" aria-label="Move left">◀</button><button data-key="KeyS" aria-label="Move backward">▼</button><button data-key="KeyD" aria-label="Move right">▶</button></div><button data-key="Space" class="jump-control">JUMP</button></div></div>
