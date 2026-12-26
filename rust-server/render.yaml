@@ -9,3 +9,9 @@ services:
     envVars:
       - key: RUST_LOG
         value: info
+      - key: BLOCKVERSE_BRIDGE_TOKEN
+        sync: false
+      - key: ROBLOX_OPEN_CLOUD_API_KEY
+        sync: false
+      - key: ROBLOX_UNIVERSE_ID
+        sync: false
