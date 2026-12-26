@@ -5,26 +5,33 @@ use axum::{
         ws::{Message, WebSocket, WebSocketUpgrade},
         Path, State,
     },
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     response::IntoResponse,
-    routing::get,
+    routing::{get, post},
     Json, Router,
 };
 use futures_util::{SinkExt, StreamExt};
-use serde::Serialize;
+use reqwest::Client;
+use serde::{Deserialize, Serialize};
 use serde_json::Value;
 use tokio::sync::{broadcast, RwLock};
 use tower_http::{cors::CorsLayer, trace::TraceLayer};
 use tracing::{info, warn};
 
 const MAX_MESSAGE_BYTES: usize = 16 * 1024;
+const MAX_ROBLOX_MESSAGE_BYTES: usize = 1_000;
 const ROOM_CAPACITY: usize = 128;
+const ROBLOX_BRIDGE_ROOM: &str = "roblox-bridge";
 
 type Rooms = Arc<RwLock<HashMap<String, broadcast::Sender<String>>>>;
 
 #[derive(Clone)]
 struct AppState {
     rooms: Rooms,
+    http: Client,
+    bridge_token: Option<String>,
+    roblox_api_key: Option<String>,
+    roblox_universe_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -32,6 +39,30 @@ struct Health {
     status: &'static str,
     service: &'static str,
     version: &'static str,
+}
+
+#[derive(Serialize)]
+struct PlatformStatus {
+    rust_multiplayer: &'static str,
+    roblox_open_cloud: &'static str,
+    roblox_universe_configured: bool,
+    bridge_auth_configured: bool,
+    note: &'static str,
+}
+
+#[derive(Deserialize)]
+struct RobloxMessageRequest {
+    topic: String,
+    message: String,
+}
+
+#[derive(Deserialize, Serialize)]
+struct RobloxBridgeEvent {
+    event: String,
+    user_id: String,
+    username: String,
+    place_id: String,
+    job_id: String,
 }
 
 #[tokio::main]
@@ -44,11 +75,21 @@ async fn main() {
 
     let state = AppState {
         rooms: Arc::new(RwLock::new(HashMap::new())),
+        http: Client::builder()
+            .timeout(std::time::Duration::from_secs(8))
+            .build()
+            .expect("failed to build HTTP client"),
+        bridge_token: env::var("BLOCKVERSE_BRIDGE_TOKEN").ok().filter(|v| !v.is_empty()),
+        roblox_api_key: env::var("ROBLOX_OPEN_CLOUD_API_KEY").ok().filter(|v| !v.is_empty()),
+        roblox_universe_id: env::var("ROBLOX_UNIVERSE_ID").ok().filter(|v| !v.is_empty()),
     };
 
     let app = Router::new()
         .route("/", get(health))
         .route("/health", get(health))
+        .route("/api/platforms", get(platform_status))
+        .route("/api/roblox/messages", post(publish_roblox_message))
+        .route("/api/bridge/roblox/events", post(receive_roblox_event))
         .route("/ws/{room_id}", get(join_room))
         .with_state(state)
         .layer(CorsLayer::permissive())
@@ -63,7 +104,7 @@ async fn main() {
         .await
         .expect("failed to bind server port");
 
-    info!(%address, "Blockverse Rust server listening");
+    info!(%address, "Blockverse Rust hybrid gateway listening");
     axum::serve(listener, app)
         .with_graceful_shutdown(shutdown_signal())
         .await
@@ -73,9 +114,144 @@ async fn main() {
 async fn health() -> Json<Health> {
     Json(Health {
         status: "ok",
-        service: "blockverse-rust-server",
+        service: "blockverse-rust-hybrid-gateway",
         version: env!("CARGO_PKG_VERSION"),
     })
+}
+
+async fn platform_status(State(state): State<AppState>) -> Json<PlatformStatus> {
+    let configured = state.roblox_api_key.is_some() && state.roblox_universe_id.is_some();
+    Json(PlatformStatus {
+        rust_multiplayer: "available",
+        roblox_open_cloud: if configured { "configured" } else { "needs_server_configuration" },
+        roblox_universe_configured: state.roblox_universe_id.is_some(),
+        bridge_auth_configured: state.bridge_token.is_some(),
+        note: "Roblox-hosted experiences and Rust-hosted Blockverse rooms remain separate runtimes.",
+    })
+}
+
+async fn publish_roblox_message(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(input): Json<RobloxMessageRequest>,
+) -> Result<Json<Value>, StatusCode> {
+    if !authorized(&headers, state.bridge_token.as_deref()) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+    if !valid_topic(&input.topic)
+        || input.message.trim().is_empty()
+        || input.message.len() > MAX_ROBLOX_MESSAGE_BYTES
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let api_key = state.roblox_api_key.as_deref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    let universe_id = state.roblox_universe_id.as_deref().ok_or(StatusCode::SERVICE_UNAVAILABLE)?;
+    if !universe_id.bytes().all(|b| b.is_ascii_digit()) {
+        return Err(StatusCode::SERVICE_UNAVAILABLE);
+    }
+
+    let url = format!(
+        "https://apis.roblox.com/cloud/v2/universes/{}:publishMessage",
+        universe_id
+    );
+    let response = state
+        .http
+        .post(url)
+        .header("x-api-key", api_key)
+        .json(&serde_json::json!({
+            "topic": input.topic,
+            "message": input.message
+        }))
+        .send()
+        .await
+        .map_err(|_| StatusCode::BAD_GATEWAY)?;
+
+    if !response.status().is_success() {
+        warn!(status = %response.status(), "Roblox Open Cloud message publish failed");
+        return Err(StatusCode::BAD_GATEWAY);
+    }
+
+    Ok(Json(serde_json::json!({
+        "ok": true,
+        "platform": "roblox",
+        "operation": "message_published"
+    })))
+}
+
+async fn receive_roblox_event(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Json(event): Json<RobloxBridgeEvent>,
+) -> Result<Json<Value>, StatusCode> {
+    if !authorized(&headers, state.bridge_token.as_deref()) {
+        return Err(StatusCode::UNAUTHORIZED);
+    }
+
+    if !matches!(event.event.as_str(), "player_joined" | "player_left")
+        || event.user_id.is_empty()
+        || event.user_id.len() > 32
+        || !event.user_id.bytes().all(|b| b.is_ascii_digit())
+        || event.username.is_empty()
+        || event.username.len() > 32
+        || event.place_id.len() > 32
+        || event.job_id.len() > 64
+    {
+        return Err(StatusCode::BAD_REQUEST);
+    }
+
+    let payload = serde_json::json!({
+        "type": "roblox_event",
+        "platform": "roblox",
+        "event": event.event,
+        "user_id": event.user_id,
+        "username": event.username,
+        "place_id": event.place_id,
+        "job_id": event.job_id
+    })
+    .to_string();
+
+    let sender = room_sender(&state.rooms, ROBLOX_BRIDGE_ROOM).await;
+    let _ = sender.send(payload);
+
+    Ok(Json(serde_json::json!({ "ok": true, "accepted": true })))
+}
+
+fn authorized(headers: &HeaderMap, expected: Option<&str>) -> bool {
+    let Some(expected) = expected else { return false };
+    let Some(supplied) = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|value| value.to_str().ok())
+        .and_then(|value| value.strip_prefix("Bearer "))
+    else {
+        return false;
+    };
+    constant_time_eq(supplied.as_bytes(), expected.as_bytes())
+}
+
+fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
+    let mut diff = left.len() ^ right.len();
+    let max_len = left.len().max(right.len());
+    for index in 0..max_len {
+        let a = left.get(index).copied().unwrap_or(0);
+        let b = right.get(index).copied().unwrap_or(0);
+        diff |= (a ^ b) as usize;
+    }
+    diff == 0
+}
+
+fn valid_topic(topic: &str) -> bool {
+    !topic.is_empty()
+        && topic.len() <= 80
+        && topic.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.')
+}
+
+async fn room_sender(rooms: &Rooms, room_id: &str) -> broadcast::Sender<String> {
+    let mut rooms = rooms.write().await;
+    rooms
+        .entry(room_id.to_owned())
+        .or_insert_with(|| broadcast::channel(ROOM_CAPACITY).0)
+        .clone()
 }
 
 async fn join_room(
@@ -87,14 +263,7 @@ async fn join_room(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let sender = {
-        let mut rooms = state.rooms.write().await;
-        rooms
-            .entry(room_id.clone())
-            .or_insert_with(|| broadcast::channel(ROOM_CAPACITY).0)
-            .clone()
-    };
-
+    let sender = room_sender(&state.rooms, &room_id).await;
     Ok(upgrade
         .max_message_size(MAX_MESSAGE_BYTES)
         .max_frame_size(MAX_MESSAGE_BYTES)
@@ -198,6 +367,34 @@ async fn handle_socket(
     }
 
     info!(room = %room_id, "multiplayer client disconnected");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn validates_roblox_topics() {
+        assert!(valid_topic("blockverse-control"));
+        assert!(valid_topic("topic.v2"));
+        assert!(!valid_topic(""));
+        assert!(!valid_topic("bad topic"));
+        assert!(!valid_topic(&"a".repeat(81)));
+    }
+
+    #[test]
+    fn compares_tokens_without_early_exit() {
+        assert!(constant_time_eq(b"secret", b"secret"));
+        assert!(!constant_time_eq(b"secret", b"secreT"));
+        assert!(!constant_time_eq(b"short", b"longer"));
+    }
+
+    #[test]
+    fn validates_room_ids() {
+        assert!(valid_room_id("lobby_01"));
+        assert!(!valid_room_id("../admin"));
+        assert!(!valid_room_id(""));
+    }
 }
 
 async fn shutdown_signal() {
