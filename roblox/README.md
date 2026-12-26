@@ -69,3 +69,20 @@ publish operation until it completes.
 
 Roblox place publishing is separate from Rust server deployment. A Roblox
 place must still use Roblox-supported Luau and Roblox services.
+
+
+## What "connect to Roblox" means
+
+- **Launch:** Blockverse opens the official Roblox experience URL for the configured
+  Place ID. Roblox then handles app launch, authentication, matchmaking, and
+  server selection. This does not force a particular Roblox JobId or let
+  Blockverse join a private server without its supported invite/access flow.
+- **Roblox server to Blockverse:** opted-in places run the ServerScriptService
+  bridge. Each server reports lifecycle heartbeats and player join/leave events
+  over HTTPS to the Rust gateway.
+- **Blockverse to Roblox server:** the Rust gateway publishes messages through
+  Roblox Open Cloud MessagingService. Only running servers subscribed to the
+  topic receive them; Roblox controls delivery and service limits.
+- **Coverage:** games that do not install and authorize this bridge cannot be
+  monitored or controlled by Blockverse. This is an opt-in integration, not
+  access to every Roblox game or every live server.
