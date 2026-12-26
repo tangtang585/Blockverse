@@ -249,6 +249,45 @@ async function handleHttp(req,res){
     }catch(error){console.error(error);return sendJson(res,503,{error:'Could not load the Roblox link.'});}
   }
 
+
+  if(url.pathname==='/api/roblox/marketplace'&&req.method==='GET'){
+    const catalog=url.searchParams.get('catalog')||'avatar';
+    const category=url.searchParams.get('category')|| (catalog==='avatar'?'11':'7');
+    const keyword=(url.searchParams.get('keyword')||'').trim().slice(0,80);
+    const limit=Math.max(10,Math.min(30,Number(url.searchParams.get('limit'))||30));
+    const cursor=(url.searchParams.get('cursor')||'').slice(0,500);
+    const blocked=/\\b(gun|guns|firearm|weapon|weapons|ammo|ammunition|knife|knives|sword|swords|explosive|explosives|bomb|bombs|grenade|grenades|taser|pepper\\s*spray)\\b/i;
+    if(blocked.test(keyword))return sendJson(res,400,{error:'That search is not available in Blockverse Marketplace.'});
+    try{
+      let endpoint,params=new URLSearchParams();
+      if(catalog==='avatar'){
+        const allowed=new Set(['3','4','11','12']);
+        if(!allowed.has(category))return sendJson(res,400,{error:'Unsupported Avatar Shop category.'});
+        endpoint='https://catalog.roblox.com/v1/search/items/details';
+        params.set('Category',category);params.set('Limit',String(limit));params.set('SortType','0');
+        if(keyword)params.set('Keyword',keyword);if(cursor)params.set('Cursor',cursor);
+      }else if(catalog==='creator'){
+        const allowed=new Set(['7','8','9']);
+        if(!allowed.has(category))return sendJson(res,400,{error:'Unsupported Creator Store category.'});
+        endpoint='https://search.roblox.com/catalog/json';
+        params.set('CatalogContext','2');params.set('Category',category);params.set('ResultsPerPage',String(limit));params.set('PageNumber','1');
+        if(keyword)params.set('Keyword',keyword);
+      }else return sendJson(res,400,{error:'catalog must be avatar or creator'});
+      const upstream=await fetch(endpoint+'?'+params.toString(),{headers:{Accept:'application/json','User-Agent':'Blockverse/1.0 (Roblox catalog discovery)'}});
+      if(!upstream.ok)return sendJson(res,502,{error:'Roblox catalog returned HTTP '+upstream.status+'.'});
+      const raw=await upstream.json();
+      const source=Array.isArray(raw.data)?raw.data:(Array.isArray(raw.Results)?raw.Results:(Array.isArray(raw.results)?raw.results:[]));
+      const items=source.map(item=>({
+        id:String(item.id??item.AssetId??item.assetId??item.assetID??''),
+        name:String(item.name??item.Name??'Untitled item').slice(0,120),
+        description:String(item.description??item.Description??'').slice(0,500),
+        creatorName:String(item.creatorName??item.CreatorName??item.creator?.name??'Roblox creator').slice(0,80),
+        price:item.price??item.Price??null
+      })).filter(item=>/^\\d+$/.test(item.id)&&!blocked.test(item.name+' '+item.description));
+      return sendJson(res,200,{items,nextPageCursor:catalog==='avatar'?(raw.nextPageCursor||null):null,source:'Roblox'});
+    }catch(error){console.error('Roblox marketplace query failed:',error.message);return sendJson(res,502,{error:'Could not reach the Roblox catalog right now.'});}
+  }
+
   if(url.pathname==='/api/games'&&req.method==='GET'){
     try{
       const requestedPlatform=url.searchParams.get('platform')||'all';
