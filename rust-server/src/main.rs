@@ -33,6 +33,7 @@ struct AppState {
     roblox_api_key: Option<String>,
     roblox_universe_id: Option<String>,
     roblox_player_count: Arc<RwLock<u64>>,
+    roblox_servers: Arc<RwLock<HashMap<String, u64>>>,
 }
 
 #[derive(Serialize)]
@@ -49,6 +50,7 @@ struct PlatformStatus {
     roblox_universe_configured: bool,
     bridge_auth_configured: bool,
     roblox_players_observed: u64,
+    roblox_servers_observed: usize,
     note: &'static str,
 }
 
@@ -85,6 +87,7 @@ async fn main() {
         roblox_api_key: env::var("ROBLOX_OPEN_CLOUD_API_KEY").ok().filter(|v| !v.is_empty()),
         roblox_universe_id: env::var("ROBLOX_UNIVERSE_ID").ok().filter(|v| !v.is_empty()),
         roblox_player_count: Arc::new(RwLock::new(0)),
+        roblox_servers: Arc::new(RwLock::new(HashMap::new())),
     };
 
     let app = Router::new()
@@ -125,12 +128,17 @@ async fn health() -> Json<Health> {
 async fn platform_status(State(state): State<AppState>) -> Json<PlatformStatus> {
     let configured = state.roblox_api_key.is_some() && state.roblox_universe_id.is_some();
     let players = *state.roblox_player_count.read().await;
+    let now = unix_now();
+    let mut servers = state.roblox_servers.write().await;
+    servers.retain(|_, last_seen| now.saturating_sub(*last_seen) < 180);
+    let server_count = servers.len();
     Json(PlatformStatus {
         rust_multiplayer: "available",
         roblox_open_cloud: if configured { "configured" } else { "needs_server_configuration" },
         roblox_universe_configured: state.roblox_universe_id.is_some(),
         bridge_auth_configured: state.bridge_token.is_some(),
         roblox_players_observed: players,
+        roblox_servers_observed: server_count,
         note: "Roblox-hosted experiences and Rust-hosted Blockverse rooms remain separate runtimes.",
     })
 }
@@ -240,7 +248,7 @@ fn constant_time_eq(left: &[u8], right: &[u8]) -> bool {
     diff == 0
 }
 
-fn valid_topic(topic: &str) -> bool {
+fn unix_now() -> u64 {\n    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_secs()).unwrap_or(0)\n}\n\nfn valid_topic(topic: &str) -> bool {
     !topic.is_empty()
         && topic.len() <= 80
         && topic.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-' || b == b'_' || b == b'.')
