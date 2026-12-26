@@ -117,3 +117,13 @@
 .game-id{font:700 9px ui-monospace,monospace;color:#77839a;background:#f1f3f7;border:1px solid #e1e5ec;border-radius:6px;padding:8px;cursor:pointer;white-space:nowrap}
 .active-game-id{display:inline-block;margin-top:5px;color:#77839a;font:700 10px ui-monospace,monospace}
 .card-play{min-height:40px;cursor:pointer}
+
+
+/* Platform filters and cross-platform launch cards */
+.platform-filters{display:flex;flex-wrap:wrap;gap:8px;margin:-3px 0 14px}
+.platform-filter-button{border:1px solid #e1e5ec;border-radius:999px;padding:8px 14px;background:#fff;color:#687184;font:700 10px 'DM Sans';cursor:pointer}
+.platform-filter-button.active{background:#335fff;border-color:#335fff;color:#fff}
+.game-card[hidden]{display:none!important}
+.game-thumb.thumb-roblox{background:linear-gradient(145deg,#25354f,#526d91 58%,#a6bfd8)}
+.game-thumb>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.game-thumb>.thumb-label{z-index:1}

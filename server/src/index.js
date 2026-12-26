@@ -5,7 +5,7 @@ import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
 import { z } from 'zod';
 import http from 'node:http';
-import { randomUUID, timingSafeEqual } from 'node:crypto';
+import { randomUUID, randomBytes, createHash, timingSafeEqual } from 'node:crypto';
 
 class Player extends Schema {
   constructor(){super();this.x=0;this.z=0;this.nickname='Guest';}
@@ -39,6 +39,24 @@ async function databaseRequest(path,options={}){
   if(!response.ok)throw new Error('Database request failed ('+response.status+'): '+body.slice(0,240));
   return body?JSON.parse(body):[];
 }
+
+const robloxOAuthStates=new Map();
+const robloxOAuthClientId=process.env.ROBLOX_OAUTH_CLIENT_ID||'';
+const robloxOAuthClientSecret=process.env.ROBLOX_OAUTH_CLIENT_SECRET||'';
+const robloxOAuthRedirectUri=process.env.ROBLOX_OAUTH_REDIRECT_URI||'';
+async function getBlockverseUser(req){
+  const header=req.headers.authorization||'';
+  const accessToken=header.startsWith('Bearer ')?header.slice(7):'';
+  if(!accessToken||!supabaseUrl||!supabaseServiceKey)return null;
+  const response=await fetch(supabaseUrl+'/auth/v1/user',{headers:{apikey:supabaseServiceKey,Authorization:'Bearer '+accessToken}});
+  if(!response.ok)return null;
+  const user=await response.json();
+  return typeof user.id==='string'?user:null;
+}
+function robloxOAuthReady(){
+  return !!(robloxOAuthClientId&&robloxOAuthClientSecret&&robloxOAuthRedirectUri&&hasPersistentGameStore);
+}
+
 const clamp = (n,min,max) => Math.max(min,Math.min(max,Number.isFinite(Number(n))?Number(n):0));
 function cleanPart(input, existing={}) {
   const source={...existing,...(input||{})};
@@ -140,18 +158,112 @@ async function handleHttp(req,res){
   const url=new URL(req.url||'/', 'http://localhost');
   if(url.pathname==='/health'&&req.method==='GET')return sendJson(res,200,{ok:true,service:'blockverse-multiplayer',mcp:'/mcp'});
 
+  if(url.pathname==='/api/roblox/oauth/start'&&req.method==='POST'){
+    if(!robloxOAuthReady())return sendJson(res,503,{error:'Roblox OAuth is not configured on the server.'});
+    const user=await getBlockverseUser(req);
+    if(!user)return sendJson(res,401,{error:'Sign in to Blockverse before linking Roblox.'});
+    const now=Date.now();
+    for(const [key,value] of robloxOAuthStates)if(value.expiresAt<now)robloxOAuthStates.delete(key);
+    if(robloxOAuthStates.size>=1000)return sendJson(res,503,{error:'Too many pending link attempts. Try again shortly.'});
+    const state=randomBytes(32).toString('hex');
+    const verifier=randomBytes(48).toString('base64url');
+    const challenge=createHash('sha256').update(verifier).digest('base64url');
+    robloxOAuthStates.set(state,{userId:user.id,verifier,expiresAt:now+10*60*1000});
+    const authorize=new URL('https://apis.roblox.com/oauth/v1/authorize');
+    authorize.searchParams.set('client_id',robloxOAuthClientId);
+    authorize.searchParams.set('redirect_uri',robloxOAuthRedirectUri);
+    authorize.searchParams.set('response_type','code');
+    authorize.searchParams.set('scope','openid profile');
+    authorize.searchParams.set('state',state);
+    authorize.searchParams.set('code_challenge',challenge);
+    authorize.searchParams.set('code_challenge_method','S256');
+    return sendJson(res,200,{authorizationUrl:authorize.toString()});
+  }
+  if(url.pathname==='/api/roblox/oauth/callback'&&req.method==='GET'){
+    if(!robloxOAuthReady())return sendJson(res,503,{error:'Roblox OAuth is not configured on the server.'});
+    const state=url.searchParams.get('state')||'';
+    const pending=robloxOAuthStates.get(state);
+    if(!pending||pending.expiresAt<Date.now())return sendJson(res,400,{error:'Link request expired or invalid. Start again from Blockverse.'});
+    robloxOAuthStates.delete(state);
+    const code=url.searchParams.get('code')||'';
+    if(!code)return sendJson(res,400,{error:'Roblox authorization was not completed.'});
+    try{
+      const tokenResponse=await fetch('https://apis.roblox.com/oauth/v1/token',{
+        method:'POST',
+        headers:{'content-type':'application/x-www-form-urlencoded'},
+        body:new URLSearchParams({
+          grant_type:'authorization_code',
+          code,
+          code_verifier:pending.verifier,
+          client_id:robloxOAuthClientId,
+          client_secret:robloxOAuthClientSecret,
+          redirect_uri:robloxOAuthRedirectUri
+        })
+      });
+      if(!tokenResponse.ok)return sendJson(res,502,{error:'Roblox token exchange failed.'});
+      const tokenData=await tokenResponse.json();
+      if(typeof tokenData.access_token!=='string')return sendJson(res,502,{error:'Roblox did not return an access token.'});
+      const profileResponse=await fetch('https://apis.roblox.com/oauth/v1/userinfo',{headers:{Authorization:'Bearer '+tokenData.access_token}});
+      if(!profileResponse.ok)return sendJson(res,502,{error:'Could not verify the Roblox account.'});
+      const profile=await profileResponse.json();
+      const robloxUserId=String(profile.sub||'');
+      const username=String(profile.preferred_username||profile.nickname||'').slice(0,32);
+      if(!/^\d+$/.test(robloxUserId)||!username)return sendJson(res,502,{error:'Roblox returned an invalid account profile.'});
+      const record={
+        user_id:pending.userId,
+        roblox_user_id:robloxUserId,
+        username,
+        display_name:String(profile.name||profile.nickname||username).slice(0,64),
+        profile_url:typeof profile.profile==='string'?profile.profile:'https://www.roblox.com/users/'+robloxUserId+'/profile',
+        avatar_url:typeof profile.picture==='string'?profile.picture:null,
+        linked_at:new Date().toISOString()
+      };
+      await databaseRequest('roblox_account_links?on_conflict=user_id',{
+        method:'POST',
+        headers:{Prefer:'resolution=merge-duplicates,return=representation'},
+        body:JSON.stringify(record)
+      });
+      const destination=process.env.BLOCKVERSE_WEB_URL;
+      if(destination){
+        const redirect=new URL(destination);
+        redirect.searchParams.set('roblox_linked','1');
+        res.writeHead(302,{Location:redirect.toString(),'Cache-Control':'no-store'});
+        return res.end();
+      }
+      return sendJson(res,200,{linked:true,username,robloxUserId});
+    }catch(error){
+      console.error('Roblox account link failed:',error.message);
+      return sendJson(res,409,{error:'This Roblox account may already be linked, or the link could not be saved.'});
+    }
+  }
+  if(url.pathname==='/api/roblox/link'&&(req.method==='GET'||req.method==='DELETE')){
+    const user=await getBlockverseUser(req);
+    if(!user)return sendJson(res,401,{error:'Sign in to Blockverse first.'});
+    try{
+      if(req.method==='DELETE'){
+        await databaseRequest('roblox_account_links?user_id=eq.'+encodeURIComponent(user.id),{method:'DELETE'});
+        return sendJson(res,200,{unlinked:true});
+      }
+      const rows=await databaseRequest('roblox_account_links?select=roblox_user_id,username,display_name,profile_url,avatar_url,linked_at&user_id=eq.'+encodeURIComponent(user.id)+'&limit=1');
+      return sendJson(res,200,{linked:rows.length>0,account:rows[0]||null});
+    }catch(error){console.error(error);return sendJson(res,503,{error:'Could not load the Roblox link.'});}
+  }
+
   if(url.pathname==='/api/games'&&req.method==='GET'){
     try{
-      const rows=await databaseRequest('published_games?select=id,name,description,created_at&order=created_at.desc');
-      return sendJson(res,200,{games:rows.map(g=>({id:g.id,name:g.name,description:g.description,createdAt:g.created_at}))});
+      const requestedPlatform=url.searchParams.get('platform')||'all';
+      if(!['all','blockverse','roblox'].includes(requestedPlatform))return sendJson(res,400,{error:'platform must be all, blockverse, or roblox'});
+      const filter=requestedPlatform==='all'?'':'&platform=eq.'+requestedPlatform;
+      const rows=await databaseRequest('published_games?select=id,name,description,platform,roblox_universe_id,roblox_place_id,thumbnail_url,created_at&order=created_at.desc'+filter);
+      return sendJson(res,200,{games:rows.map(g=>({id:g.id,name:g.name,description:g.description,platform:g.platform||'blockverse',robloxUniverseId:g.roblox_universe_id||null,robloxPlaceId:g.roblox_place_id||null,thumbnailUrl:g.thumbnail_url||null,createdAt:g.created_at}))});
     }catch(e){console.error(e);return sendJson(res,503,{error:e.message});}
   }
   if(url.pathname.startsWith('/api/games/')&&req.method==='GET'){
     try{
       const id=decodeURIComponent(url.pathname.split('/').pop());
-      const rows=await databaseRequest('published_games?select=id,name,description,created_at,world&id=eq.'+encodeURIComponent(id)+'&limit=1');
+      const rows=await databaseRequest('published_games?select=id,name,description,platform,roblox_universe_id,roblox_place_id,thumbnail_url,created_at,world&id=eq.'+encodeURIComponent(id)+'&limit=1');
       if(!rows.length)return sendJson(res,404,{error:'Game not found'});
-      const g=rows[0];return sendJson(res,200,{id:g.id,name:g.name,description:g.description,createdAt:g.created_at,world:g.world});
+      const g=rows[0];return sendJson(res,200,{id:g.id,name:g.name,description:g.description,platform:g.platform||'blockverse',robloxUniverseId:g.roblox_universe_id||null,robloxPlaceId:g.roblox_place_id||null,thumbnailUrl:g.thumbnail_url||null,createdAt:g.created_at,world:g.world});
     }catch(e){console.error(e);return sendJson(res,503,{error:e.message});}
   }
   if(url.pathname==='/api/studio/publish'&&req.method==='POST'){
@@ -165,7 +277,7 @@ async function handleHttp(req,res){
       const name=typeof body.name==='string'?body.name.trim().slice(0,60):'';
       if(!name)return sendJson(res,400,{error:'A game name is required.'});
       const clean=cleanWorld(body.world||{});
-      const game={id:'BV-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase(),name,description:typeof body.description==='string'?body.description.slice(0,180):'',world:JSON.parse(JSON.stringify(clean))};
+      const game={id:'BV-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase(),name,description:typeof body.description==='string'?body.description.slice(0,180):'',platform:'blockverse',world:JSON.parse(JSON.stringify(clean))};
       const rows=await databaseRequest('published_games',{method:'POST',body:JSON.stringify(game)});
       const saved=rows[0];
       return sendJson(res,201,{game:{id:saved.id,name:saved.name,description:saved.description,createdAt:saved.created_at}});

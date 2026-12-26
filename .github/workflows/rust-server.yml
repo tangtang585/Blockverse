@@ -1,0 +1,31 @@
+name: Rust server
+
+on:
+  push:
+    branches: [main, rust-rebuild]
+    paths:
+      - 'rust-server/**'
+      - '.github/workflows/rust-server.yml'
+  pull_request:
+    paths:
+      - 'rust-server/**'
+      - '.github/workflows/rust-server.yml'
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: rust-server
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rust-server
+      - name: Check formatting (non-blocking until initial migration is formatted)
+        run: cargo fmt --all -- --check || echo "::warning::Rust formatting needs cleanup."
+      - run: cargo check
+      - run: cargo test
