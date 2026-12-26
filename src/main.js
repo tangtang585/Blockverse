@@ -166,34 +166,70 @@ $('run-game-script').onclick=()=>{
 
 document.querySelectorAll('[data-play]').forEach(b=>b.onclick=()=>selectExperience(b.dataset.play));
 
-/* Public games published from BLOCKVERSE Studio */
+/* Unified Blockverse + Roblox experience discovery */
 const publishedWorldGroup=new THREE.Group();scene.add(publishedWorldGroup);
 const publicApiBase=(import.meta.env.VITE_MULTIPLAYER_URL||'wss://blockverse-multiplayer-t2xz.onrender.com').replace('wss://','https://').replace('ws://','http://');
+let activePlatformFilter='all';
+function applyGameFilters(){
+ const query=($('game-search')?.value||'').trim().toLowerCase();let visible=0;
+ document.querySelectorAll('.game-card').forEach(card=>{
+  const platform=card.dataset.platform||'blockverse';
+  const matchesPlatform=activePlatformFilter==='all'||platform===activePlatformFilter;
+  const matchesQuery=!query||(card.dataset.game||'').toLowerCase().includes(query);
+  card.hidden=!(matchesPlatform&&matchesQuery);if(!card.hidden)visible++;
+ });
+ $('empty-search').hidden=visible!==0;
+ $('empty-search').textContent=query?'No experiences match your search and platform filter.':'No experiences are available in this platform yet.';
+}
+function buildPlatformFilters(){
+ const section=$('games'),heading=section?.querySelector('.section-heading');if(!section||!heading||$('platform-filters'))return;
+ const bar=document.createElement('div');bar.id='platform-filters';bar.className='platform-filters';
+ [['all','All'],['blockverse','Blockverse'],['roblox','Roblox']].forEach(([value,label])=>{
+  const button=document.createElement('button');button.type='button';button.className='platform-filter-button';button.textContent=label;button.dataset.platform=value;
+  button.addEventListener('click',()=>{activePlatformFilter=value;bar.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b===button));applyGameFilters();});
+  if(value==='all')button.classList.add('active');bar.appendChild(button);
+ });
+ heading.insertAdjacentElement('afterend',bar);
+}
+document.querySelectorAll('.game-card').forEach(card=>{if(!card.dataset.platform)card.dataset.platform='blockverse';});
+buildPlatformFilters();
+function openRobloxExperience(game){
+ const placeId=String(game?.robloxPlaceId||'');
+ if(!/^\d+$/.test(placeId)){toast('This Roblox experience is missing its Place ID.');return;}
+ window.open('https://www.roblox.com/games/'+placeId,'_blank','noopener,noreferrer');
+}
 async function refreshPublishedGames(){
  try{
-  const response=await fetch(publicApiBase+'/api/games');if(!response.ok)return;
+  const response=await fetch(publicApiBase+'/api/games?platform=all');if(!response.ok)throw new Error('Game catalog is unavailable.');
   const data=await response.json();
   for(const game of data.games||[]){
-   if(document.querySelector('[data-game-id="'+game.id+'"]'))continue;
-   const card=document.createElement('article');card.className='game-card';card.dataset.game=game.name;card.dataset.gameId=game.id;
-   const thumb=document.createElement('div');thumb.className='game-thumb thumb-world';
-   const tag=document.createElement('span');tag.className='thumb-label';tag.textContent='PLAYER MADE';thumb.appendChild(tag);
+   if([...document.querySelectorAll('.game-card')].some(card=>card.dataset.gameId===String(game.id)))continue;
+   const platform=game.platform==='roblox'?'roblox':'blockverse';
+   const card=document.createElement('article');card.className='game-card';card.dataset.game=game.name||'Untitled experience';card.dataset.gameId=game.id;card.dataset.platform=platform;
+   const thumb=document.createElement('div');thumb.className='game-thumb '+(platform==='roblox'?'thumb-roblox':'thumb-world');
+   if(typeof game.thumbnailUrl==='string'){try{const imageUrl=new URL(game.thumbnailUrl);if(imageUrl.protocol==='https:'){const img=document.createElement('img');img.src=imageUrl.href;img.alt='';img.loading='lazy';img.referrerPolicy='no-referrer';thumb.appendChild(img);}}catch{}}
+   const tag=document.createElement('span');tag.className='thumb-label';tag.textContent=platform==='roblox'?'ROBLOX':'PLAYER MADE';thumb.appendChild(tag);
    const info=document.createElement('div');info.className='game-info';
-   const details=document.createElement('div');const title=document.createElement('h3');title.textContent=game.name;const desc=document.createElement('p');desc.textContent=game.description||'A world made in BLOCKVERSE Studio';details.append(title,desc);
-   const status=document.createElement('span');status.className='players';status.textContent='PUBLIC';info.append(details,status);
+   const details=document.createElement('div');const title=document.createElement('h3');title.textContent=game.name||'Untitled experience';const desc=document.createElement('p');desc.textContent=game.description||(platform==='roblox'?'Play this experience on Roblox.':'A world made in BLOCKVERSE Studio');details.append(title,desc);
+   const status=document.createElement('span');status.className='players';status.textContent=platform==='roblox'?'ROBLOX':'PUBLIC';info.append(details,status);
    const actions=document.createElement('div');actions.className='game-card-actions';
    const id=document.createElement('span');id.className='game-id';id.textContent='ID: '+game.id;
-   const play=document.createElement('button');play.className='card-play';play.textContent='▶ Play';play.onclick=()=>playPublishedGame(game.id);
-   id.onclick=async()=>{try{await navigator.clipboard.writeText(game.id);toast('Copied game ID: '+game.id);}catch{toast('Game ID: '+game.id);}};
+   const play=document.createElement('button');play.className='card-play';play.type='button';play.textContent=platform==='roblox'?'▶ Play on Roblox':'▶ Play';play.onclick=()=>playPublishedGame(game);
+   id.onclick=async()=>{try{await navigator.clipboard.writeText(String(game.id));toast('Copied game ID: '+game.id);}catch{toast('Game ID: '+game.id);}};
    actions.append(id,play);card.append(thumb,info,actions);document.querySelector('.game-grid').appendChild(card);
   }
+  applyGameFilters();
  }catch(error){console.warn('Published games unavailable:',error);}
 }
-async function playPublishedGame(id){
+async function playPublishedGame(gameOrId){
  try{
+  if(gameOrId&&typeof gameOrId==='object'&&gameOrId.platform==='roblox'){openRobloxExperience(gameOrId);return;}
+  const id=typeof gameOrId==='object'?gameOrId.id:gameOrId;
   const response=await fetch(publicApiBase+'/api/games/'+encodeURIComponent(id));
   if(!response.ok)throw new Error('This public game is unavailable.');
-  const game=await response.json();publishedWorldGroup.clear();
+  const game=await response.json();
+  if(game.platform==='roblox'){openRobloxExperience(game);return;}
+  publishedWorldGroup.clear();
   for(const p of game.world?.parts||[]){
    const geometry=new THREE.BoxGeometry(1,1,1);
    const mesh=new THREE.Mesh(geometry,mat(/^#[0-9a-f]{6}$/i.test(p.color)?p.color:'#7d83ee'));
@@ -209,7 +245,6 @@ async function playPublishedGame(id){
  }catch(error){toast(error.message||'Could not load this game');}
 }
 refreshPublishedGames();
-
 document.querySelectorAll('.game-card').forEach(card=>{
  const id=card.dataset.gameId;
  card.querySelector('.game-id')?.addEventListener('click',async()=>{
@@ -220,14 +255,14 @@ $('play').querySelector('.section-heading > div').insertAdjacentHTML('beforeend'
 $('reset-player').onclick=()=>{avatar.position.set(0,0,0);yaw=0;pitch=.22;toast('Avatar reset!');};
 window.addEventListener('blockverse:rig',e=>{buildAvatar(e.detail==='R15'?'R15':'R6');});
 $('fullscreen').onclick=()=>{const el=$('.game-stage');if(!document.fullscreenElement)el.requestFullscreen?.();else document.exitFullscreen?.();};
-$('refresh-games').onclick=()=>toast('You are viewing the latest featured experiences.');
+$('refresh-games').onclick=()=>{refreshPublishedGames();toast('Refreshing experiences…');};
 $('safety-link').onclick=(e)=>{e.preventDefault();toast('Community safety tools will be available as accounts and multiplayer launch.');};
 
 $('mobile-menu')?.addEventListener('click',()=>{$('sidebar')?.classList.toggle('open');});
 $('footer-safety')?.addEventListener('click',e=>{e.preventDefault();toast('Community safety tools will be available as accounts and multiplayer launch.');});
 const searchInput=$('game-search');
-const filterGames=()=>{const q=(searchInput?.value||'').trim().toLowerCase();let shown=0;document.querySelectorAll('.game-card').forEach(card=>{const match=(card.dataset.game||'').toLowerCase().includes(q);card.hidden=!match;if(match)shown++;});$('empty-search').hidden=shown!==0;};
-searchInput?.addEventListener('input',filterGames);
+searchInput?.addEventListener('input',applyGameFilters);
+applyGameFilters();
 addEventListener('keydown',e=>{if(e.key==='/'&&!['INPUT','TEXTAREA'].includes(document.activeElement?.tagName)){e.preventDefault();searchInput?.focus();}});
 import './account.js';
 import './wallet.js';

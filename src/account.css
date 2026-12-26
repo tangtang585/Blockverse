@@ -16,3 +16,16 @@
 #wallet-message{font-size:10px;color:#858d99;min-height:14px}
 .rig-picker{display:flex;align-items:center;justify-content:space-between;gap:10px}.rig-picker>div{display:flex;gap:6px}.rig-picker button.active{background:#e9edff;color:#3159db;border-color:#aebeff}.rig-picker button:disabled{opacity:.45}
 @media(max-width:600px){.wallet-panel{padding:12px}.wallet-balances strong{font-size:18px}.rig-picker{align-items:flex-start;flex-direction:column}}
+
+
+.roblox-link-panel{display:grid;gap:12px;margin:16px 0 8px;padding:14px;border:1px solid #e2e7f1;border-radius:12px;background:#f7f9ff}
+.roblox-link-panel[hidden]{display:none}
+.roblox-link-heading{display:grid;gap:5px}
+.roblox-link-heading strong{font-size:12px;color:#26334c}
+.roblox-link-heading p{margin:0;font-size:11px;line-height:1.45;color:#69758b}
+.roblox-link-heading p.is-error{color:#c03945}
+.roblox-link-actions{display:flex;gap:8px;flex-wrap:wrap}
+.roblox-link-actions button{min-height:36px;padding:8px 12px;border-radius:8px;font:700 10px 'DM Sans';cursor:pointer}
+.roblox-link-button{border:1px solid #335fff;background:#335fff;color:#fff}
+.roblox-unlink-button{border:1px solid #e0e4eb;background:#fff;color:#596477}
+.roblox-link-actions button:disabled{opacity:.6;cursor:wait}
