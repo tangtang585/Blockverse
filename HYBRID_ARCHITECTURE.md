@@ -73,3 +73,10 @@ The bridge token must also be added as a Roblox experience Secret named `BLOCKVE
 The existing Node service already provides persistent game discovery and creator publishing through Supabase. The hybrid migration `supabase/hybrid_platform.sql` adds a `platform` discriminator plus optional Roblox Universe ID, Place ID, thumbnail URL, and Supabase creator ID. The Node discovery endpoint now accepts `?platform=all|blockverse|roblox` and returns platform metadata. New Studio publishes are tagged as `blockverse`.
 
 This is catalog metadata, not automatic cross-runtime execution. A Roblox place must still be published through Roblox Open Cloud and a Rust-hosted game must be deployed to Blockverse infrastructure. Account linking remains a separate pending step and must use Roblox OAuth 2.0 Authorization Code + PKCE with server-side state validation; do not link accounts based only on usernames. Roblox documents OAuth 2.0 as beta and recommends PKCE, with the authenticated user ID available from the userinfo `sub` claim.
+
+
+## Roblox account linking (backend added)
+
+The Node service implements `POST /api/roblox/oauth/start`, `GET /api/roblox/oauth/callback`, `GET /api/roblox/link`, and `DELETE /api/roblox/link`. Start requires a valid Supabase access token; callback uses a one-time state and PKCE verifier, exchanges the authorization code, fetches Roblox userinfo, then stores the verified Roblox subject and minimal profile fields in `roblox_account_links`. The service does not persist Roblox access or refresh tokens.
+
+Run `supabase/roblox_account_links.sql` and set `ROBLOX_OAUTH_CLIENT_ID`, `ROBLOX_OAUTH_CLIENT_SECRET`, `ROBLOX_OAUTH_REDIRECT_URI`, `BLOCKVERSE_WEB_URL`, and the existing Supabase server secrets in Render. The exact callback URL must be registered in the Roblox OAuth app. The frontend link button still needs to be wired to these endpoints. Pending OAuth state is in-memory and requires the callback to reach the same service instance.
