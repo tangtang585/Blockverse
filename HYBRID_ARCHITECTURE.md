@@ -66,3 +66,10 @@ The bridge token must also be added as a Roblox experience Secret named `BLOCKVE
 - Rust multiplayer still needs authenticated sessions, authoritative movement/physics, matchmaking, persistent room state, rate limits, and load tests before production.
 - The Roblox bridge currently reports basic session events and announcements; richer gameplay synchronization needs a deliberately designed schema and Roblox-approved service limits.
 - The Rust service has not yet been deployed or verified against a real Roblox Universe. Configure IDs and secrets before expecting the integration to become active.
+
+
+## Shared discovery catalog (added)
+
+The existing Node service already provides persistent game discovery and creator publishing through Supabase. The hybrid migration `supabase/hybrid_platform.sql` adds a `platform` discriminator plus optional Roblox Universe ID, Place ID, thumbnail URL, and Supabase creator ID. The Node discovery endpoint now accepts `?platform=all|blockverse|roblox` and returns platform metadata. New Studio publishes are tagged as `blockverse`.
+
+This is catalog metadata, not automatic cross-runtime execution. A Roblox place must still be published through Roblox Open Cloud and a Rust-hosted game must be deployed to Blockverse infrastructure. Account linking remains a separate pending step and must use Roblox OAuth 2.0 Authorization Code + PKCE with server-side state validation; do not link accounts based only on usernames. Roblox documents OAuth 2.0 as beta and recommends PKCE, with the authenticated user ID available from the userinfo `sub` claim.
