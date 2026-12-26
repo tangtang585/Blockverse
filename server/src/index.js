@@ -142,16 +142,19 @@ async function handleHttp(req,res){
 
   if(url.pathname==='/api/games'&&req.method==='GET'){
     try{
-      const rows=await databaseRequest('published_games?select=id,name,description,created_at&order=created_at.desc');
-      return sendJson(res,200,{games:rows.map(g=>({id:g.id,name:g.name,description:g.description,createdAt:g.created_at}))});
+      const requestedPlatform=url.searchParams.get('platform')||'all';
+      if(!['all','blockverse','roblox'].includes(requestedPlatform))return sendJson(res,400,{error:'platform must be all, blockverse, or roblox'});
+      const filter=requestedPlatform==='all'?'':'&platform=eq.'+requestedPlatform;
+      const rows=await databaseRequest('published_games?select=id,name,description,platform,roblox_universe_id,roblox_place_id,thumbnail_url,created_at&order=created_at.desc'+filter);
+      return sendJson(res,200,{games:rows.map(g=>({id:g.id,name:g.name,description:g.description,platform:g.platform||'blockverse',robloxUniverseId:g.roblox_universe_id||null,robloxPlaceId:g.roblox_place_id||null,thumbnailUrl:g.thumbnail_url||null,createdAt:g.created_at}))});
     }catch(e){console.error(e);return sendJson(res,503,{error:e.message});}
   }
   if(url.pathname.startsWith('/api/games/')&&req.method==='GET'){
     try{
       const id=decodeURIComponent(url.pathname.split('/').pop());
-      const rows=await databaseRequest('published_games?select=id,name,description,created_at,world&id=eq.'+encodeURIComponent(id)+'&limit=1');
+      const rows=await databaseRequest('published_games?select=id,name,description,platform,roblox_universe_id,roblox_place_id,thumbnail_url,created_at,world&id=eq.'+encodeURIComponent(id)+'&limit=1');
       if(!rows.length)return sendJson(res,404,{error:'Game not found'});
-      const g=rows[0];return sendJson(res,200,{id:g.id,name:g.name,description:g.description,createdAt:g.created_at,world:g.world});
+      const g=rows[0];return sendJson(res,200,{id:g.id,name:g.name,description:g.description,platform:g.platform||'blockverse',robloxUniverseId:g.roblox_universe_id||null,robloxPlaceId:g.roblox_place_id||null,thumbnailUrl:g.thumbnail_url||null,createdAt:g.created_at,world:g.world});
     }catch(e){console.error(e);return sendJson(res,503,{error:e.message});}
   }
   if(url.pathname==='/api/studio/publish'&&req.method==='POST'){
@@ -165,7 +168,7 @@ async function handleHttp(req,res){
       const name=typeof body.name==='string'?body.name.trim().slice(0,60):'';
       if(!name)return sendJson(res,400,{error:'A game name is required.'});
       const clean=cleanWorld(body.world||{});
-      const game={id:'BV-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase(),name,description:typeof body.description==='string'?body.description.slice(0,180):'',world:JSON.parse(JSON.stringify(clean))};
+      const game={id:'BV-'+randomUUID().replace(/-/g,'').slice(0,10).toUpperCase(),name,description:typeof body.description==='string'?body.description.slice(0,180):'',platform:'blockverse',world:JSON.parse(JSON.stringify(clean))};
       const rows=await databaseRequest('published_games',{method:'POST',body:JSON.stringify(game)});
       const saved=rows[0];
       return sendJson(res,201,{game:{id:saved.id,name:saved.name,description:saved.description,createdAt:saved.created_at}});
