@@ -9,3 +9,15 @@ services:
     envVars:
       - key: NODE_VERSION
         value: 20
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_SERVICE_ROLE_KEY
+        sync: false
+      - key: ROBLOX_OAUTH_CLIENT_ID
+        sync: false
+      - key: ROBLOX_OAUTH_CLIENT_SECRET
+        sync: false
+      - key: ROBLOX_OAUTH_REDIRECT_URI
+        sync: false
+      - key: BLOCKVERSE_WEB_URL
+        sync: false
