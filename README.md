@@ -71,3 +71,17 @@ Published games are stored in Supabase instead of server memory, so they survive
 3. Redeploy the Render service. Publishing and public game discovery use the database after it restarts.
 
 The public API only exposes published game records. The service-role key is used server-side and is never returned to browsers.
+
+
+## Hybrid game discovery
+
+Run `supabase/hybrid_platform.sql` after the original `supabase/published_games.sql` migration. It adds platform metadata to the shared catalog so one discovery API can return both Blockverse-hosted and Roblox-hosted experiences.
+
+- `GET /api/games` — list all published experiences.
+- `GET /api/games?platform=blockverse` — list Blockverse/Rust experiences.
+- `GET /api/games?platform=roblox` — list Roblox experiences.
+- `GET /api/games/:id` — fetch one experience and its world data.
+
+Each catalog record now includes `platform`, and Roblox records can include `robloxUniverseId`, `robloxPlaceId`, and `thumbnailUrl`. Existing Studio publishes are tagged `platform: blockverse`. Roblox place publishing remains a separate Roblox Open Cloud workflow; adding an experience to discovery is a separate catalog operation.
+
+Roblox account linking is not enabled yet. The next implementation must use Roblox OAuth 2.0 Authorization Code + PKCE, bind the verified Roblox subject to the signed-in Supabase user, and store only the minimum identity metadata needed. Never treat a typed Roblox username as proof of account ownership.
