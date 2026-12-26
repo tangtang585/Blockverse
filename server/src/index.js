@@ -208,7 +208,7 @@ async function handleHttp(req,res){
       const profile=await profileResponse.json();
       const robloxUserId=String(profile.sub||'');
       const username=String(profile.preferred_username||profile.nickname||'').slice(0,32);
-      if(!/^\\d+$/.test(robloxUserId)||!username)return sendJson(res,502,{error:'Roblox returned an invalid account profile.'});
+      if(!/^\d+$/.test(robloxUserId)||!username)return sendJson(res,502,{error:'Roblox returned an invalid account profile.'});
       const record={
         user_id:pending.userId,
         roblox_user_id:robloxUserId,
