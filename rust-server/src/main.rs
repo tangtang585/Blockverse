@@ -32,6 +32,7 @@ struct AppState {
     bridge_token: Option<String>,
     roblox_api_key: Option<String>,
     roblox_universe_id: Option<String>,
+    roblox_player_count: Arc<RwLock<u64>>,
 }
 
 #[derive(Serialize)]
@@ -47,6 +48,7 @@ struct PlatformStatus {
     roblox_open_cloud: &'static str,
     roblox_universe_configured: bool,
     bridge_auth_configured: bool,
+    roblox_players_observed: u64,
     note: &'static str,
 }
 
@@ -82,6 +84,7 @@ async fn main() {
         bridge_token: env::var("BLOCKVERSE_BRIDGE_TOKEN").ok().filter(|v| !v.is_empty()),
         roblox_api_key: env::var("ROBLOX_OPEN_CLOUD_API_KEY").ok().filter(|v| !v.is_empty()),
         roblox_universe_id: env::var("ROBLOX_UNIVERSE_ID").ok().filter(|v| !v.is_empty()),
+        roblox_player_count: Arc::new(RwLock::new(0)),
     };
 
     let app = Router::new()
@@ -121,11 +124,13 @@ async fn health() -> Json<Health> {
 
 async fn platform_status(State(state): State<AppState>) -> Json<PlatformStatus> {
     let configured = state.roblox_api_key.is_some() && state.roblox_universe_id.is_some();
+    let players = *state.roblox_player_count.read().await;
     Json(PlatformStatus {
         rust_multiplayer: "available",
         roblox_open_cloud: if configured { "configured" } else { "needs_server_configuration" },
         roblox_universe_configured: state.roblox_universe_id.is_some(),
         bridge_auth_configured: state.bridge_token.is_some(),
+        roblox_players_observed: players,
         note: "Roblox-hosted experiences and Rust-hosted Blockverse rooms remain separate runtimes.",
     })
 }
@@ -200,19 +205,14 @@ async fn receive_roblox_event(
         return Err(StatusCode::BAD_REQUEST);
     }
 
-    let payload = serde_json::json!({
-        "type": "roblox_event",
-        "platform": "roblox",
-        "event": event.event,
-        "user_id": event.user_id,
-        "username": event.username,
-        "place_id": event.place_id,
-        "job_id": event.job_id
-    })
-    .to_string();
-
-    let sender = room_sender(&state.rooms, ROBLOX_BRIDGE_ROOM).await;
-    let _ = sender.send(payload);
+    {
+        let mut count = state.roblox_player_count.write().await;
+        if event.event == "player_joined" {
+            *count = count.saturating_add(1);
+        } else {
+            *count = count.saturating_sub(1);
+        }
+    }
 
     Ok(Json(serde_json::json!({ "ok": true, "accepted": true })))
 }
