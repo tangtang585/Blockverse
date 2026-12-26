@@ -281,7 +281,7 @@ function marketImage(item){
 }
 function marketItemLink(item){
  const id=String(item.id||'');if(!/^\\d+$/.test(id))return 'https://www.roblox.com/catalog';
- return marketType==='avatar'?'https://www.roblox.com/catalog/'+id:'/store/asset/'+id;
+ return marketType==='avatar'?'https://www.roblox.com/catalog/'+id:'https://create.roblox.com/store/asset/'+id;
 }
 function renderMarketItems(items,append=false){
  const root=$('marketplace-results');if(!append)root.replaceChildren();
