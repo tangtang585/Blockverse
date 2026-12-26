@@ -267,7 +267,7 @@ async function handleHttp(req,res){
         params.set('Category',category);params.set('Limit',String(limit));params.set('SortType','0');
         if(keyword)params.set('Keyword',keyword);if(cursor)params.set('Cursor',cursor);
       }else if(catalog==='creator'){
-        const allowed=new Set(['6','7','8','9','10']);
+        const allowed=new Set(['7','8','9']);
         if(!allowed.has(category))return sendJson(res,400,{error:'Unsupported Creator Store category.'});
         endpoint='https://search.roblox.com/catalog/json';
         params.set('CatalogContext','2');params.set('Category',category);params.set('ResultsPerPage',String(limit));params.set('PageNumber','1');
