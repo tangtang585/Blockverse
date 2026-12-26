@@ -31,3 +31,8 @@
 .roblox-link-actions button:disabled{opacity:.6;cursor:wait}
 
 .account-dialog form label[hidden]{display:none}
+
+.roblox-login-button{width:100%;min-height:42px;border:1px solid #d9deea;border-radius:8px;background:#fff;color:#26334c;font:800 12px 'DM Sans';cursor:pointer;margin-top:10px}
+.roblox-login-button:hover{background:#f5f7fc}
+.roblox-login-button:disabled{opacity:.6;cursor:wait}
+.roblox-login-button[hidden]{display:none}
