@@ -85,3 +85,17 @@ Run `supabase/hybrid_platform.sql` after the original `supabase/published_games.
 Each catalog record now includes `platform`, and Roblox records can include `robloxUniverseId`, `robloxPlaceId`, and `thumbnailUrl`. Existing Studio publishes are tagged `platform: blockverse`. Roblox place publishing remains a separate Roblox Open Cloud workflow; adding an experience to discovery is a separate catalog operation.
 
 Roblox account linking is not enabled yet. The next implementation must use Roblox OAuth 2.0 Authorization Code + PKCE, bind the verified Roblox subject to the signed-in Supabase user, and store only the minimum identity metadata needed. Never treat a typed Roblox username as proof of account ownership.
+
+
+## Roblox account linking
+
+The multiplayer service now exposes a server-side Roblox OAuth 2.0 Authorization Code + PKCE flow:
+
+- `POST /api/roblox/oauth/start` — requires the signed-in Supabase access token in `Authorization: Bearer ...`; returns an authorization URL.
+- `GET /api/roblox/oauth/callback` — registered Roblox OAuth redirect URI; exchanges the one-time code, verifies the Roblox user through `/oauth/v1/userinfo`, and stores the verified Roblox subject.
+- `GET /api/roblox/link` — returns the current user's linked account.
+- `DELETE /api/roblox/link` — removes the current user's link.
+
+Run `supabase/roblox_account_links.sql` after the other catalog migrations. Configure these private Render environment variables: `ROBLOX_OAUTH_CLIENT_ID`, `ROBLOX_OAUTH_CLIENT_SECRET`, `ROBLOX_OAUTH_REDIRECT_URI`, `BLOCKVERSE_WEB_URL`, `SUPABASE_URL`, and `SUPABASE_SERVICE_ROLE_KEY`. Register the exact callback URL in the Roblox OAuth app. Never put the client secret or Supabase service-role key in Vercel/browser variables or send them in chat.
+
+Pending OAuth states are short-lived and stored in the Node service's memory, so complete a link flow against the same running service instance. The service stores the verified Roblox user ID and basic profile metadata, not Roblox access or refresh tokens. The current frontend does not yet include the Link Roblox button; these backend endpoints are ready for that UI integration.
