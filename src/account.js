@@ -7,7 +7,7 @@ const supabase = url && anon ? createClient(url, anon) : null;
 const apiBase=(import.meta.env.VITE_MULTIPLAYER_URL||'wss://blockverse-multiplayer-t2xz.onrender.com').replace('wss://','https://').replace('ws://','http://');
 let mode='login',currentUser=null;
 function message(text,error=false){const el=$('account-message');el.textContent=text;el.style.color=error?'#c03945':'#345bdc';}
-function setMode(next){mode=next;$('login-tab').classList.toggle('active',mode==='login');$('signup-tab').classList.toggle('active',mode==='signup');$('account-title').textContent=mode==='login'?'Welcome back':'Create your account';$('account-description').textContent=mode==='login'?'Log in to save your favorites and creations.':'Join BLOCKVERSE and start building your own worlds.';$('account-submit').textContent=mode==='login'?'Log in':'Create account';$('account-password').autocomplete=mode==='login'?'current-password':'new-password';message('');}
+function setMode(next){mode=next;$('login-tab').classList.toggle('active',mode==='login');$('signup-tab').classList.toggle('active',mode==='signup');$('account-title').textContent=mode==='login'?'Welcome back':'Create your account';$('account-description').textContent=mode==='login'?'Log in with your Blockverse username or email.':'Choose a username, add your email, and create your Blockverse password.';$('account-identifier-label').hidden=mode==='signup';$('account-username-label').hidden=mode==='login';$('account-email-label').hidden=mode==='login';$('account-submit').textContent=mode==='login'?'Log in':'Create account';$('account-password').autocomplete=mode==='login'?'current-password':'new-password';$('account-identifier').required=mode==='login';$('account-username').required=mode==='signup';$('account-email').required=mode==='signup';message('');}
 function ensureRobloxPanel(){
  let panel=$('roblox-link-panel');if(panel)return panel;
  const dialog=document.querySelector('.account-dialog');if(!dialog)return null;
@@ -60,13 +60,13 @@ async function unlinkRoblox(){
 }
 function paintUser(user){
  currentUser=user;
- const label=user?.email?.split('@')[0]||'Log in',initial=user?.email?.[0]?.toUpperCase()||'G';
- $('nav-account-label').textContent=user?label:'Log in';$('nav-avatar').textContent=initial;$('welcome-avatar').textContent=initial;
- $('welcome-account').textContent=user?'Welcome, '+label+'!':'Welcome to BLOCKVERSE!';
+ const username=user?.user_metadata?.username||user?.email?.split('@')[0]||'Log in',initial=username[0]?.toUpperCase()||'G';
+ $('nav-account-label').textContent=user?username:'Log in';$('nav-avatar').textContent=initial;$('welcome-avatar').textContent=initial;
+ $('welcome-account').textContent=user?'Welcome, '+username+'!':'Welcome to BLOCKVERSE!';
  $('welcome-subaccount').textContent=user?'Your account is ready. Let’s play.':'Log in to save your favorites and creations.';
  $('account-logout').hidden=!user;$('account-form').hidden=!!user;$('account-tabs').hidden=!!user;
  $('account-title').textContent=user?'You’re logged in':'Welcome back';
- $('account-description').textContent=user?'Signed in as '+user.email:'Log in to play with your friends and keep your worlds.';
+ $('account-description').textContent=user?'Signed in as @'+username:'Log in to play with your friends and keep your worlds.';
  const panel=ensureRobloxPanel();if(panel){panel.hidden=!user;if(user)refreshRobloxLink();}
 }
 function openAccount(){$('account-overlay').hidden=false;message('');if(!supabase)message('Account setup is not finished yet. Add VITE_SUPABASE_URL and VITE_SUPABASE_ANON_KEY in Vercel.',true);else if(currentUser)refreshRobloxLink();}
@@ -76,18 +76,39 @@ $('account-overlay')?.addEventListener('click',e=>{if(e.target===$('account-over
 $('login-tab')?.addEventListener('click',()=>setMode('login'));$('signup-tab')?.addEventListener('click',()=>setMode('signup'));
 $('account-form')?.addEventListener('submit',async e=>{
  e.preventDefault();if(!supabase){message('Add the two Supabase environment variables in Vercel first.',true);return;}
- const email=$('account-email').value.trim(),password=$('account-password').value;
- if(password.length<8){message('Use a password with at least 8 characters.',true);return;}
+ const password=$('account-password').value;
+ if(password.length<8||password.length>128){message('Use a password between 8 and 128 characters.',true);return;}
  $('account-submit').disabled=true;$('account-submit').textContent='Please wait…';
  try{
-  const result=mode==='signup'?await supabase.auth.signUp({email,password}):await supabase.auth.signInWithPassword({email,password});
-  if(result.error)throw result.error;
-  if(mode==='signup'&&!result.data.session)message('Check your email for the confirmation link.');
-  else{paintUser(result.data.user);message('You are signed in!');setTimeout(closeAccount,700);}
+  if(mode==='signup'){
+   const username=$('account-username').value.trim().toLowerCase();
+   const email=$('account-email').value.trim();
+   if(!/^[a-z0-9_]{3,20}$/.test(username))throw new Error('Username must be 3–20 characters: letters, numbers, or underscores.');
+   if(!email)throw new Error('Enter your email address.');
+   const result=await supabase.auth.signUp({email,password,options:{data:{username}}});
+   if(result.error)throw result.error;
+   if(!result.data.session)message('Account created. Check your email to confirm it, then log in with your username.');
+   else{paintUser(result.data.user);message('Your Blockverse account is ready!');setTimeout(closeAccount,700);}
+  }else{
+   const identifier=$('account-identifier').value.trim();
+   if(!identifier)throw new Error('Enter your username or email.');
+   let result;
+   if(identifier.includes('@')){
+    result=await supabase.auth.signInWithPassword({email:identifier,password});
+   }else{
+    const response=await fetch(apiBase+'/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json','apikey':anon},body:JSON.stringify({username:identifier,password})});
+    const data=await response.json().catch(()=>({}));
+    if(!response.ok)throw new Error(data.error||'Invalid username or password.');
+    result=await supabase.auth.setSession({access_token:data.access_token,refresh_token:data.refresh_token});
+   }
+   if(result.error)throw result.error;
+   paintUser(result.data.user);message('You are signed in!');setTimeout(closeAccount,700);
+  }
  }catch(err){message(err.message||'Could not sign in. Try again.',true);}
  finally{$('account-submit').disabled=false;$('account-submit').textContent=mode==='login'?'Log in':'Create account';}
 });
 $('account-logout')?.addEventListener('click',async()=>{if(!supabase)return;const {error}=await supabase.auth.signOut();if(error){message(error.message,true);return;}paintUser(null);setMode('login');message('You are logged out.');});
+setMode('login');
 if(supabase){supabase.auth.getSession().then(({data})=>paintUser(data.session?.user||null));supabase.auth.onAuthStateChange((_event,session)=>paintUser(session?.user||null));}
 const query=new URLSearchParams(window.location.search);
 if(query.get('roblox_linked')==='1'){
