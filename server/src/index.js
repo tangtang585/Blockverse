@@ -135,6 +135,7 @@ function makeMcpServer(){
 
 const sessions=new Map();
 const publishAttempts=new Map();
+const authLoginAttempts=new Map();
 const mcpToken=process.env.MCP_API_TOKEN||'';
 function authorized(req){
   const header=req.headers.authorization||'';
@@ -152,11 +153,44 @@ async function readBody(req){
 async function handleHttp(req,res){
   res.setHeader('Access-Control-Allow-Origin','*');
   res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS, DELETE');
-  res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, MCP-Protocol-Version, MCP-Session-Id');
+  res.setHeader('Access-Control-Allow-Headers','Authorization, Content-Type, apikey, MCP-Protocol-Version, MCP-Session-Id');
   res.setHeader('Access-Control-Expose-Headers','MCP-Session-Id, MCP-Protocol-Version');
   if(req.method==='OPTIONS'){res.writeHead(204);return res.end();}
   const url=new URL(req.url||'/', 'http://localhost');
   if(url.pathname==='/health'&&req.method==='GET')return sendJson(res,200,{ok:true,service:'blockverse-multiplayer',mcp:'/mcp'});
+
+
+  if(url.pathname==='/api/auth/login'&&req.method==='POST'){
+    const now=Date.now();
+    const ip=(req.headers['x-forwarded-for']||req.socket.remoteAddress||'unknown').toString().split(',')[0].trim();
+    const recent=(authLoginAttempts.get(ip)||[]).filter(t=>now-t<15*60*1000);
+    if(recent.length>=8)return sendJson(res,429,{error:'Too many login attempts. Please wait a little and try again.'});
+    recent.push(now);authLoginAttempts.set(ip,recent);
+    try{
+      const body=await readBody(req);
+      const username=typeof body.username==='string'?body.username.trim().toLowerCase():'';
+      const password=typeof body.password==='string'?body.password:'';
+      const anonKey=typeof req.headers.apikey==='string'?req.headers.apikey:'';
+      if(!/^[a-z0-9_]{3,20}$/.test(username)||password.length<8||password.length>128||!anonKey){
+        return sendJson(res,400,{error:'Enter a valid username and password.'});
+      }
+      const matches=await databaseRequest('blockverse_profiles?select=email&username=eq.'+encodeURIComponent(username)+'&limit=1');
+      const email=matches[0]?.email||('unknown-'+randomUUID()+'@invalid.blockverse.local');
+      const authResponse=await fetch(supabaseUrl+'/auth/v1/token?grant_type=password',{
+        method:'POST',
+        headers:{apikey:anonKey,'Content-Type':'application/json'},
+        body:JSON.stringify({email,password})
+      });
+      const authData=await authResponse.json().catch(()=>({}));
+      if(!authResponse.ok||!authData.access_token||!authData.refresh_token){
+        return sendJson(res,401,{error:'Invalid username or password.'});
+      }
+      return sendJson(res,200,{access_token:authData.access_token,refresh_token:authData.refresh_token,expires_in:authData.expires_in,token_type:authData.token_type,user:authData.user});
+    }catch(error){
+      console.error('Username login failed:',error.message);
+      return sendJson(res,503,{error:'Login is temporarily unavailable. Please try again.'});
+    }
+  }
 
   if(url.pathname==='/api/roblox/oauth/start'&&req.method==='POST'){
     if(!robloxOAuthReady())return sendJson(res,503,{error:'Roblox OAuth is not configured on the server.'});

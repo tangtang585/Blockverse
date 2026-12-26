@@ -29,3 +29,5 @@
 .roblox-link-button{border:1px solid #335fff;background:#335fff;color:#fff}
 .roblox-unlink-button{border:1px solid #e0e4eb;background:#fff;color:#596477}
 .roblox-link-actions button:disabled{opacity:.6;cursor:wait}
+
+.account-dialog form label[hidden]{display:none}
