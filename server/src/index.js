@@ -194,15 +194,18 @@ async function handleHttp(req,res){
 
   if(url.pathname==='/api/roblox/oauth/start'&&req.method==='POST'){
     if(!robloxOAuthReady())return sendJson(res,503,{error:'Roblox OAuth is not configured on the server.'});
-    const user=await getBlockverseUser(req);
-    if(!user)return sendJson(res,401,{error:'Sign in to Blockverse before linking Roblox.'});
+    const body=await readBody(req);
+    const flow=body.flow==='login'?'login':'link';
+    if(flow==='login'&&!process.env.BLOCKVERSE_WEB_URL)return sendJson(res,503,{error:'Blockverse sign-in redirect is not configured.'});
+    const user=flow==='link'?await getBlockverseUser(req):null;
+    if(flow==='link'&&!user)return sendJson(res,401,{error:'Sign in to Blockverse before linking Roblox.'});
     const now=Date.now();
     for(const [key,value] of robloxOAuthStates)if(value.expiresAt<now)robloxOAuthStates.delete(key);
-    if(robloxOAuthStates.size>=1000)return sendJson(res,503,{error:'Too many pending link attempts. Try again shortly.'});
+    if(robloxOAuthStates.size>=1000)return sendJson(res,503,{error:'Too many pending authorization attempts. Try again shortly.'});
     const state=randomBytes(32).toString('hex');
     const verifier=randomBytes(48).toString('base64url');
     const challenge=createHash('sha256').update(verifier).digest('base64url');
-    robloxOAuthStates.set(state,{userId:user.id,verifier,expiresAt:now+10*60*1000});
+    robloxOAuthStates.set(state,{userId:user?.id||null,flow,verifier,expiresAt:now+10*60*1000});
     const authorize=new URL('https://apis.roblox.com/oauth/v1/authorize');
     authorize.searchParams.set('client_id',robloxOAuthClientId);
     authorize.searchParams.set('redirect_uri',robloxOAuthRedirectUri);
@@ -243,8 +246,7 @@ async function handleHttp(req,res){
       const robloxUserId=String(profile.sub||'');
       const username=String(profile.preferred_username||profile.nickname||'').slice(0,32);
       if(!/^\d+$/.test(robloxUserId)||!username)return sendJson(res,502,{error:'Roblox returned an invalid account profile.'});
-      const record={
-        user_id:pending.userId,
+      const recordBase={
         roblox_user_id:robloxUserId,
         username,
         display_name:String(profile.name||profile.nickname||username).slice(0,64),
@@ -252,6 +254,42 @@ async function handleHttp(req,res){
         avatar_url:typeof profile.picture==='string'?profile.picture:null,
         linked_at:new Date().toISOString()
       };
+      if(pending.flow==='login'){
+        const existing=await databaseRequest('roblox_account_links?select=user_id&roblox_user_id=eq.'+encodeURIComponent(robloxUserId)+'&limit=1');
+        let blockverseUserId=existing[0]?.user_id||null;
+        if(!blockverseUserId){
+          const syntheticEmail='roblox_'+robloxUserId+'@accounts.blockverse.invalid';
+          const generatedUsername='rbx_'+randomBytes(6).toString('hex');
+          const generatedPassword=randomBytes(48).toString('base64url');
+          const createResponse=await fetch(supabaseUrl+'/auth/v1/admin/users',{
+            method:'POST',
+            headers:{apikey:supabaseServiceKey,Authorization:'Bearer '+supabaseServiceKey,'Content-Type':'application/json'},
+            body:JSON.stringify({email:syntheticEmail,password:generatedPassword,email_confirm:true,user_metadata:{username:generatedUsername}})
+          });
+          const created=await createResponse.json().catch(()=>({}));
+          if(!createResponse.ok||typeof created.id!=='string')throw new Error('Could not create the Blockverse account for this Roblox identity.');
+          blockverseUserId=created.id;
+          await databaseRequest('roblox_account_links?on_conflict=user_id',{
+            method:'POST',
+            headers:{Prefer:'resolution=merge-duplicates,return=representation'},
+            body:JSON.stringify({...recordBase,user_id:blockverseUserId})
+          });
+        }
+        const profiles=await databaseRequest('blockverse_profiles?select=email&user_id=eq.'+encodeURIComponent(blockverseUserId)+'&limit=1');
+        const accountEmail=profiles[0]?.email;
+        if(!accountEmail)throw new Error('The Blockverse profile for this Roblox account is not ready.');
+        const destination=process.env.BLOCKVERSE_WEB_URL;
+        const linkResponse=await fetch(supabaseUrl+'/auth/v1/admin/generate_link',{
+          method:'POST',
+          headers:{apikey:supabaseServiceKey,Authorization:'Bearer '+supabaseServiceKey,'Content-Type':'application/json'},
+          body:JSON.stringify({type:'magiclink',email:accountEmail,options:{redirectTo:destination}})
+        });
+        const linkData=await linkResponse.json().catch(()=>({}));
+        if(!linkResponse.ok||typeof linkData.action_link!=='string')throw new Error('Could not start the secure Blockverse sign-in redirect.');
+        res.writeHead(302,{Location:linkData.action_link,'Cache-Control':'no-store'});
+        return res.end();
+      }
+      const record={...recordBase,user_id:pending.userId};
       await databaseRequest('roblox_account_links?on_conflict=user_id',{
         method:'POST',
         headers:{Prefer:'resolution=merge-duplicates,return=representation'},
