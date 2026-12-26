@@ -1,0 +1,77 @@
+name: Publish Roblox Place
+
+on:
+  workflow_dispatch:
+    inputs:
+      place_id:
+        description: "Roblox Place ID to update"
+        required: true
+        type: string
+      place_file:
+        description: "Repository path to .rbxl or .rbxlx file"
+        required: true
+        default: "roblox/Blockverse.rbxlx"
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Validate inputs and publish place
+        env:
+          ROBLOX_OPEN_CLOUD_API_KEY: ${{ secrets.ROBLOX_OPEN_CLOUD_API_KEY }}
+          PLACE_ID: ${{ inputs.place_id }}
+          PLACE_FILE: ${{ inputs.place_file }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$PLACE_ID" =~ ^[0-9]+$ ]] || { echo "Place ID must be numeric"; exit 1; }
+          [[ "$PLACE_FILE" == *.rbxl || "$PLACE_FILE" == *.rbxlx ]] || { echo "Place file must end in .rbxl or .rbxlx"; exit 1; }
+          test -f "$PLACE_FILE"
+          test -n "$ROBLOX_OPEN_CLOUD_API_KEY"
+
+          if [[ "$PLACE_FILE" == *.rbxlx ]]; then
+            MIME="application/xml"
+          else
+            MIME="application/octet-stream"
+          fi
+
+          REQUEST_JSON="$(printf '{"assetId":%s,"assetType":"Place","published":true}' "$PLACE_ID")"
+          RESPONSE="$(curl --fail-with-body --silent --show-error \
+            --request PATCH "https://apis.roblox.com/assets/v1/assets/$PLACE_ID" \
+            --header "x-api-key: $ROBLOX_OPEN_CLOUD_API_KEY" \
+            --form-string "request=$REQUEST_JSON" \
+            --form "fileContent=@$PLACE_FILE;type=$MIME")"
+
+          OPERATION_PATH="$(printf '%s' "$RESPONSE" | jq -r '.path // empty')"
+          OPERATION_ID="${OPERATION_PATH##*/}"
+          test -n "$OPERATION_ID" || { echo "Roblox did not return an operation ID"; exit 1; }
+          echo "Roblox accepted publish operation: $OPERATION_ID"
+
+          for attempt in $(seq 1 30); do
+            STATUS="$(curl --fail-with-body --silent --show-error \
+              "https://apis.roblox.com/assets/v1/operations/$OPERATION_ID" \
+              --header "x-api-key: $ROBLOX_OPEN_CLOUD_API_KEY")"
+            DONE="$(printf '%s' "$STATUS" | jq -r '.done // false')"
+            if [[ "$DONE" == "true" ]]; then
+              PUBLISHED="$(printf '%s' "$STATUS" | jq -r '.response.isPublished // false')"
+              if [[ "$PUBLISHED" == "true" ]]; then
+                VERSION="$(printf '%s' "$STATUS" | jq -r '.response.revisionId // "unknown"')"
+                echo "Roblox place published successfully. Version: $VERSION"
+                exit 0
+              fi
+              echo "Roblox operation finished without a published version:"
+              printf '%s\n' "$STATUS" | jq .
+              exit 1
+            fi
+            sleep 10
+          done
+
+          echo "Timed out waiting for Roblox publish operation. Check the operation in Creator Dashboard."
+          exit 1
